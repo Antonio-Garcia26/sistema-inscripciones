@@ -50,6 +50,12 @@ public class SolicitudesController {
         return service.caso(usuario.getName(), entrada);
     }
 
+    @GetMapping("/coordinacion/bandeja")
+    @PreAuthorize("hasRole('COORDINADOR')")
+    public Map<String, List<Map<String, Object>>> bandejaCompleta() {
+        return service.bandejaCompleta();
+    }
+
     @GetMapping("/coordinacion/casos")
     @PreAuthorize("hasRole('COORDINADOR')")
     public List<Map<String, Object>> bandeja() {

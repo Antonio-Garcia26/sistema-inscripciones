@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { estados, fecha, fechaLocal, solicitudes } from "../solicitudes/servicio";
+import { estados, fecha, fechaLocal, moneda, solicitudes } from "../solicitudes/servicio";
 import { DetalleCaso, Estado, Marco, Vacio } from "../solicitudes/Portal";
 import s from "../solicitudes/Solicitudes.module.css";
 
 const endpoint = "/coordinacion/casos";
+const tipos = { caso: "Caso crítico", factura: "Factura", orden: "Orden de pago" };
+
+function registrosDe({ casos, facturas, ordenes }) {
+  return [
+    ...casos.map((item) => ({ ...item, tipo: "caso", titulo: item.asunto, fechaRegistro: item.creado_en })),
+    ...facturas.map((item) => ({ ...item, tipo: "factura", titulo: "Solicitud de factura", fechaRegistro: item.creada_en })),
+    ...ordenes.map((item) => ({ ...item, folio: item.id, tipo: "orden", titulo: item.concepto || "Orden de pago",
+      fechaRegistro: item.creada_en, estado: item.vigente ? "VIGENTE" : "VENCIDA" })),
+  ].sort((a, b) => new Date(b.fechaRegistro) - new Date(a.fechaRegistro));
+}
 const filtros = [
   ["RECIBIDO", "Recibidos"], ["SIN_HORARIO", "Sin horario"],
   ["EN_REVISION", "En revisión"], ["RESUELTO", "Resueltos"],
@@ -39,7 +49,9 @@ function FormularioHorario({ caso, ocupado, guardar }) {
 }
 
 export default function Coordinacion() {
-  const [casos, setCasos] = useState([]);
+  const [bandeja, setBandeja] = useState({ casos: [], facturas: [], ordenes: [] });
+  const { casos } = bandeja;
+  const [tipo, setTipo] = useState("");
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [filtro, setFiltro] = useState("");
@@ -52,8 +64,8 @@ export default function Coordinacion() {
 
   useEffect(() => {
     const controller = new AbortController();
-    solicitudes(endpoint, "GET", undefined, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setCasos(data); })
+    solicitudes("/coordinacion/bandeja", "GET", undefined, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setBandeja(data); })
       .catch((e) => { if (!controller.signal.aborted) setError(e.message); })
       .finally(() => { if (!controller.signal.aborted) setCargando(false); });
     return () => controller.abort();
@@ -74,7 +86,7 @@ export default function Coordinacion() {
     const respuesta = new FormData(evento.currentTarget).get("respuesta");
     try {
       const actualizado = await solicitudes(endpoint + "/" + caso.folio, "PATCH", { estado, respuesta, version: caso.version });
-      setCasos((anteriores) => anteriores.map((item) => item.folio === caso.folio ? actualizado : item));
+      actualizarCaso(actualizado);
       setMensaje(estado === "RESUELTO" ? "Caso resuelto. El alumno puede consultar tu respuesta." : "Caso marcado en revisión.");
       if (estado === "RESUELTO") cerrar();
     } catch (e) {
@@ -90,7 +102,7 @@ export default function Coordinacion() {
       const actualizado = await solicitudes(endpoint + "/" + caso.folio + "/horario", "PATCH", {
         inicio, version: caso.version,
       });
-      setCasos((anteriores) => anteriores.map((item) => item.folio === caso.folio ? actualizado : item));
+      actualizarCaso(actualizado);
       setMensaje(`Horario confirmado para el folio ${caso.folio}.`);
       cerrar();
     } catch (e) {
@@ -100,40 +112,64 @@ export default function Coordinacion() {
     }
   }
 
+  function actualizarCaso(actualizado) {
+    setBandeja((anterior) => ({
+      ...anterior, casos: anterior.casos.map((item) => item.folio === actualizado.folio ? actualizado : item),
+    }));
+  }
+
   const termino = busqueda.trim().toLocaleLowerCase("es-MX");
-  const visibles = casos.filter((item) => coincide(item, filtro) &&
-    [item.folio, item.alumno_nombre, item.alumno_matricula, item.asunto]
-      .some((valor) => valor.toLocaleLowerCase("es-MX").includes(termino)));
+  const total = casos.length + bandeja.facturas.length + bandeja.ordenes.length;
+  const visibles = registrosDe(bandeja).filter((item) =>
+    (!tipo || item.tipo === tipo) && (!filtro || (item.tipo === "caso" && coincide(item, filtro))) &&
+    [item.folio, item.alumno_nombre, item.alumno_matricula, item.titulo, item.pago_id, item.referencia]
+      .some((valor) => String(valor ?? "").toLocaleLowerCase("es-MX").includes(termino))
+  );
 
   return <Marco zona="Coordinación">
     <section className={s.hero}><div><p>Servicios escolares</p><h1>Panel de coordinación</h1>
-      <p>Revisa incidencias de inscripción, asigna horarios de atención y responde al estudiante.</p></div></section>
+      <p>Consulta las solicitudes de estudiantes y asigna horarios de atención para los casos críticos.</p></div></section>
     <section className={s.seccion} aria-label="Indicadores de casos">
       <div className={s.estadisticas}>
         {filtros.map(([clave, nombre]) => <button key={clave} className={s.estadistica} aria-pressed={filtro === clave}
-          onClick={() => setFiltro(filtro === clave ? "" : clave)}><span>{nombre}</span>
+          onClick={() => {
+            const siguiente = filtro === clave ? "" : clave;
+            setFiltro(siguiente); setTipo(siguiente ? "caso" : "");
+          }}><span>{nombre}</span>
           <strong>{cargando ? "—" : casos.filter((item) => coincide(item, clave)).length}</strong></button>)}
       </div>
     </section>
     <section className={s.panel} aria-labelledby="e4-bandeja">
-      <header className={s.fila}><h2 id="e4-bandeja">Bandeja de casos</h2><button className={s.secundario} disabled={cargando || ocupado}
+      <header className={s.fila}><h2 id="e4-bandeja">Bandeja de solicitudes</h2><button className={s.secundario} disabled={cargando || ocupado}
         onClick={() => { setError(""); setCargando(true); setRevision((valor) => valor + 1); }}>Actualizar bandeja</button></header>
       <div className={s.barra}>
-        <label>Buscar<input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Folio, estudiante o asunto" /></label>
-        <label>Estado<select value={filtro} onChange={(e) => setFiltro(e.target.value)}><option value="">Todos</option>
-          {filtros.map(([clave, nombre]) => <option key={clave} value={clave}>{nombre}</option>)}</select></label>
+        <label>Buscar<input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Folio, estudiante, asunto o referencia" /></label>
+        <label>Tipo de trámite<select value={tipo} onChange={(e) => { setTipo(e.target.value); setFiltro(""); }}>
+          <option value="">Todos</option>
+          {Object.entries(tipos).map(([clave, nombre]) => <option key={clave} value={clave}>{nombre}</option>)}
+        </select></label>
+        {tipo === "caso" && <label>Estado del caso<select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+          <option value="">Todos</option>
+          {filtros.map(([clave, nombre]) => <option key={clave} value={clave}>{nombre}</option>)}
+        </select></label>}
       </div>
       {mensaje && <p className={s.exito} role="status">{mensaje}</p>}
       {error && !seleccion && <p className={s.error} role="alert">{error}</p>}
-      {cargando && <p className={s.carga} role="status">Cargando casos…</p>}
-      {!cargando && !error && !visibles.length && <Vacio icono="caso" titulo="No se encontraron casos" detalle="Prueba con otro término o cambia el filtro de estado." />}
-      {visibles.length > 0 && <div className={s.tablaScroll} tabIndex={0} role="region" aria-label="Tabla de casos críticos">
-        <table className={s.tabla}><thead><tr><th scope="col">Caso</th><th scope="col">Estudiante</th><th scope="col">Estado</th><th scope="col">Horario de atención</th><th scope="col">Acción</th></tr></thead>
-          <tbody>{visibles.map((item) => <tr key={item.folio}>
-            <td><strong>{item.asunto}</strong><small>{item.folio}</small></td>
+      {cargando && <p className={s.carga} role="status">Cargando solicitudes…</p>}
+      {!cargando && !error && !visibles.length && (total === 0
+        ? <Vacio titulo="Aún no hay solicitudes" detalle="Los trámites que registren los estudiantes aparecerán aquí." />
+        : <Vacio titulo="No se encontraron solicitudes" detalle="Prueba con otro término o cambia el filtro de trámite." />)}
+      {visibles.length > 0 && <div className={s.tablaScroll} tabIndex={0} role="region" aria-label="Tabla de solicitudes">
+        <table className={s.tabla}><thead><tr><th scope="col">Trámite</th><th scope="col">Estudiante</th><th scope="col">Estado</th><th scope="col">Detalle</th><th scope="col">Acción</th></tr></thead>
+          <tbody>{visibles.map((item) => <tr key={`${item.tipo}:${item.folio}`}>
+            <td><small>{tipos[item.tipo]} · {fecha(item.fechaRegistro)}</small><strong>{item.titulo}</strong><small>{item.folio}</small></td>
             <td>{item.alumno_nombre}<small>{item.alumno_matricula}</small></td>
-            <td><Estado valor={item.estado} /></td><td>{item.cita_inicio ? fecha(item.cita_inicio) : "—"}</td>
-            <td><button className={s.secundario} aria-label={`Abrir caso ${item.asunto}`} onClick={() => abrir(item.folio)}>Abrir</button></td>
+            <td><Estado valor={item.estado} /></td>
+            <td>{item.tipo === "caso" && (item.cita_inicio ? fecha(item.cita_inicio) : "Sin horario")}
+              {item.tipo === "factura" && <>Pago {item.pago_id}</>}
+              {item.tipo === "orden" && <>{moneda(item.monto_centavos, item.moneda)}<small>{item.referencia}</small><small>Vence {fecha(item.vence_en)}</small></>}
+            </td>
+            <td>{item.tipo === "caso" && <button className={s.secundario} aria-label={`Abrir caso ${item.asunto}`} onClick={() => abrir(item.folio)}>Abrir</button>}</td>
           </tr>)}</tbody></table>
       </div>}
     </section>

@@ -154,6 +154,27 @@ public class SolicitudesService {
             """ + CASO, UUID.randomUUID(), alumno.id(), alumno.nombre(), alumno.matricula(), asunto, descripcion);
     }
 
+    public Map<String, List<Map<String, Object>>> bandejaCompleta() {
+        return Map.of(
+            "casos", bandeja(),
+            "facturas", db.queryForList("""
+                SELECT f.folio, f.pago_id, f.estado, f.creada_en,
+                       COALESCE(concat_ws(' ', a.nombre, a.apellido_paterno, a.apellido_materno),
+                                f.alumno_id) AS alumno_nombre,
+                       f.alumno_id AS alumno_matricula
+                FROM solicitudes.factura f
+                LEFT JOIN public.alumnos a ON a.numero_control = f.alumno_id
+                ORDER BY f.creada_en DESC
+                """),
+            "ordenes", db.queryForList("""
+                SELECT o.id, o.adeudo_id, o.referencia, o.monto_centavos, o.moneda, o.vence_en,
+                       o.concepto, o.alumno_nombre, o.alumno_matricula, o.creada_en,
+                       o.vence_en > CURRENT_TIMESTAMP AS vigente
+                FROM solicitudes.orden_pago o ORDER BY o.creada_en DESC
+                """)
+        );
+    }
+
     public List<Map<String, Object>> bandeja() {
         return db.queryForList("SELECT " + CASO + """
             FROM solicitudes.caso_critico
