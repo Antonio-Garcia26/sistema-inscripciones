@@ -1,7 +1,10 @@
 package com.nube.inscripciones.reinscripcion;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -61,7 +64,7 @@ public class ReinscripcionService {
         // Consultar la ocupación después del bloqueo permite ver lo que confirmó la transacción anterior.
         Instant ahora = ahora();
         exigirAbierta(cita, ahora);
-        validarMateria(cita, grupo.materiaId());
+        validarMateria(cita, grupo.materiaId(), grupoId);
         if ((long) creditos(cita.id()) + grupo.creditos() > cita.creditosMax()) {
             throw conflicto("La selección excede el máximo de créditos");
         }
@@ -136,7 +139,7 @@ public class ReinscripcionService {
             }).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No tienes cita en este periodo"));
     }
 
-    private void validarMateria(Cita cita, long materiaId) {
+    private void validarMateria(Cita cita, long materiaId, long grupoId) {
         boolean repetida = db.sql("""
             SELECT EXISTS (
                 SELECT 1 FROM reinscripcion.seleccion s JOIN reinscripcion.grupo g ON g.id = s.grupo_id
@@ -146,6 +149,17 @@ public class ReinscripcionService {
         if (repetida) {
             throw conflicto("Ya elegiste un grupo de esta materia");
         }
+        db.sql("""
+            SELECT m.nombre FROM reinscripcion.seleccion s
+            JOIN reinscripcion.horario h ON h.grupo_id = s.grupo_id
+            JOIN reinscripcion.horario n ON n.grupo_id = :grupo AND n.dia = h.dia
+                AND n.hora_inicio < h.hora_fin AND h.hora_inicio < n.hora_fin
+            JOIN reinscripcion.grupo g ON g.id = s.grupo_id
+            JOIN reinscripcion.materia m ON m.id = g.materia_id
+            WHERE s.cita_id = :cita
+            ORDER BY m.nombre LIMIT 1
+            """).param("cita", cita.id()).param("grupo", grupoId).query(String.class).optional()
+            .ifPresent(materia -> { throw conflicto("El horario se cruza con " + materia); });
         boolean noPermitida = db.sql("""
             SELECT EXISTS (
                 SELECT 1 FROM reinscripcion.historial
@@ -187,7 +201,7 @@ public class ReinscripcionService {
     private Carga carga(Cita cita) {
         Instant ahora = ahora();
         String estado = cita.estado(ahora);
-        var grupos = db.sql("""
+        var filas = db.sql("""
             SELECT g.id, g.clave, m.nombre AS materia, m.creditos, s.cita_id IS NOT NULL AS seleccionado,
             """ + DISPONIBLES + """
              AS disponibles FROM reinscripcion.grupo g
@@ -196,7 +210,20 @@ public class ReinscripcionService {
              WHERE g.periodo = :periodo AND (:abierta OR s.cita_id IS NOT NULL)
              ORDER BY m.nombre, g.clave
             """).param("ahora", java.sql.Timestamp.from(ahora)).param("cita", cita.id())
-            .param("periodo", cita.periodo()).param("abierta", estado.equals("ABIERTA")).query(Opcion.class).list();
+            .param("periodo", cita.periodo()).param("abierta", estado.equals("ABIERTA")).query(Fila.class).list();
+        Map<Long, List<Sesion>> horarios = new HashMap<>();
+        db.sql("""
+            SELECT h.grupo_id, h.dia, to_char(h.hora_inicio, 'HH24:MI') AS inicio,
+                   to_char(h.hora_fin, 'HH24:MI') AS fin, h.aula
+            FROM reinscripcion.horario h JOIN reinscripcion.grupo g ON g.id = h.grupo_id
+            WHERE g.periodo = :periodo ORDER BY h.grupo_id, h.dia
+            """).param("periodo", cita.periodo()).query((rs, row) -> {
+                horarios.computeIfAbsent(rs.getLong("grupo_id"), id -> new ArrayList<>())
+                    .add(new Sesion(rs.getInt("dia"), rs.getString("inicio"), rs.getString("fin"), rs.getString("aula")));
+                return null;
+            }).list();
+        var grupos = filas.stream().map(f -> new Opcion(f.id(), f.clave(), f.materia(), f.creditos(),
+            f.seleccionado(), f.disponibles(), horarios.getOrDefault(f.id(), List.of()))).toList();
         return new Carga(cita.inicio(), cita.fin(), cita.finalizadaEn(), ahora, estado,
             creditos(cita.id()), cita.creditosMin(), cita.creditosMax(), grupos);
     }
@@ -220,7 +247,13 @@ public class ReinscripcionService {
         }
     }
 
-    public record Opcion(long id, String clave, String materia, int creditos, boolean seleccionado, long disponibles) {}
+    private record Fila(long id, String clave, String materia, int creditos, boolean seleccionado, long disponibles) {}
+
+    /** Sesión semanal de un grupo: día 1 = lunes ... 6 = sábado, horas en formato HH:mm. */
+    public record Sesion(int dia, String inicio, String fin, String aula) {}
+
+    public record Opcion(long id, String clave, String materia, int creditos, boolean seleccionado, long disponibles,
+                         List<Sesion> horario) {}
 
     public record Carga(Instant inicio, Instant fin, Instant finalizadaEn, Instant horaServidor,
                         String estado, int creditos, int creditosMin, int creditosMax, List<Opcion> grupos) {}

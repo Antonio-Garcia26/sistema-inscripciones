@@ -97,6 +97,36 @@ class ReinscripcionPostgresTests {
         assertEquals(HttpStatus.CONFLICT, fallo(() -> motor.finalizar(alumno, periodo)));
     }
 
+    @Test
+    void rechazaGruposConHorarioCruzadoYDevuelveElHorario() {
+        long manana = grupo(materia(3, "Cálculo"), "A", 5);
+        long cruzado = grupo(materia(3, "Física"), "B", 5);
+        long tarde = grupo(materia(3, "Química"), "C", 5);
+        horario(manana, 1, "07:00", "09:00");
+        horario(cruzado, 1, "08:00", "10:00");
+        horario(tarde, 1, "09:00", "11:00");
+        String alumno = cita("horario", -60);
+
+        var carga = motor.agregar(alumno, periodo, manana);
+        var sesion = carga.grupos().stream().filter(g -> g.id() == manana).findFirst().orElseThrow().horario().getFirst();
+        assertEquals(new ReinscripcionService.Sesion(1, "07:00", "09:00", "A1"), sesion);
+        assertEquals("El horario se cruza con Cálculo",
+            assertThrows(ResponseStatusException.class, () -> motor.agregar(alumno, periodo, cruzado)).getReason());
+        assertEquals(6, motor.agregar(alumno, periodo, tarde).creditos());
+    }
+
+    private void horario(long grupo, int dia, String inicio, String fin) {
+        db.sql("""
+            INSERT INTO reinscripcion.horario (grupo_id, dia, hora_inicio, hora_fin, aula)
+            VALUES (:grupo, :dia, :inicio::time, :fin::time, 'A1')
+            """).param("grupo", grupo).param("dia", dia).param("inicio", inicio).param("fin", fin).update();
+    }
+
+    private long materia(int creditos, String nombre) {
+        return db.sql("INSERT INTO reinscripcion.materia (nombre, creditos) VALUES (:nombre, :creditos) RETURNING id")
+            .param("nombre", nombre).param("creditos", creditos).query(Long.class).single();
+    }
+
     private HttpStatus fallo(Runnable operacion) {
         return HttpStatus.valueOf(assertThrows(ResponseStatusException.class, operacion::run).getStatusCode().value());
     }

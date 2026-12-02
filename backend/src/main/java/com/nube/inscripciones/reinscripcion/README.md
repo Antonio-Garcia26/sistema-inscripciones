@@ -7,6 +7,7 @@ El motor usa el reloj de PostgreSQL. La ventana abre a la hora de la cita y venc
 - `esquema.sql` contiene el esquema provisional. Aplícalo en una base de desarrollo antes de usar el módulo. El catálogo, los grupos, las citas, sus límites de créditos y el historial se deben poblar desde el módulo académico cuando se acuerde el esquema compartido.
 - `cita.alumno` e `historial.alumno` deben contener la identidad estable que el backend entrega mediante `Principal.getName()`. Los endpoints requieren un principal. El JWT depende de la integración del equipo 1.
 - Al agregar una materia se verifica el cupo, el máximo de créditos, que no esté seleccionada en otro grupo y que el historial permita cursarla. Al finalizar se exige el rango completo de créditos y se vuelve a verificar el historial. Si no existe registro en el historial, se considera primer intento.
+- `horario` guarda una sesión por día (1 = lunes ... 6 = sábado) para cada grupo, con hora de inicio, hora de fin y aula. La API devuelve el horario de cada grupo y rechaza agregar un grupo cuyo horario se cruce con otro ya seleccionado. Si tu base ya tenía el esquema anterior, aplica solo el `CREATE TABLE reinscripcion.horario` de `esquema.sql`.
 - El alumno puede consultar su cita antes de que abra. La API devuelve la oferta editable únicamente durante la ventana.
 
 | Método | Ruta |

@@ -13,6 +13,34 @@ const estados = {
 
 const fecha = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
 
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+/* Días a mostrar: lunes a viernes, y sábado solo si algún grupo tiene clase ese día. */
+function diasDe(grupos) {
+  const total = grupos.some((grupo) => grupo.horario?.some((sesion) => sesion.dia === 6)) ? 6 : 5;
+  return DIAS.slice(0, total).map((nombre, indice) => ({ nombre, dia: indice + 1 }));
+}
+
+const hora = (texto) => {
+  const [h, m] = texto.split(":");
+  return m === "00" ? String(Number(h)) : `${Number(h)}:${m}`;
+};
+const minutos = (texto) => {
+  const [h, m] = texto.split(":").map(Number);
+  return h * 60 + m;
+};
+
+function Horario({ grupo, dia }) {
+  const sesion = grupo.horario?.find((item) => item.dia === dia);
+  if (!sesion) return <span className="ri-sin-clase" aria-label="Sin clase">--</span>;
+  return <>{hora(sesion.inicio)}-{hora(sesion.fin)}{sesion.aula && <span className="ri-aula">/{sesion.aula}</span>}</>;
+}
+
+function seCruzan(a, b) {
+  return (a.horario ?? []).some((x) => (b.horario ?? []).some((y) =>
+    x.dia === y.dia && minutos(x.inicio) < minutos(y.fin) && minutos(y.inicio) < minutos(x.fin)));
+}
+
 function mensajeError(error) {
   try {
     return JSON.parse(error.message).mensaje || "No se pudo completar la operación.";
@@ -64,16 +92,19 @@ function Portal({ formulario, children }) {
 }
 
 function CargaAcademica({ carga }) {
+  const dias = diasDe(carga.grupos);
   return (
     <section className="ri-panel">
       <h2>Carga académica</h2>
       <div className="ri-panel-body">
         <div className="ri-table-scroll">
           <table>
-            <thead><tr><th scope="col">Clave</th><th scope="col">Materia</th><th scope="col">Créditos</th></tr></thead>
+            <thead><tr><th scope="col">Clave</th><th scope="col">Materia</th><th scope="col">Créditos</th>
+              {dias.map(({ nombre }) => <th key={nombre} scope="col">{nombre}</th>)}</tr></thead>
             <tbody>
               {carga.grupos.map((grupo) => (
-                <tr key={grupo.id}><td>{grupo.clave}</td><td>{grupo.materia}</td><td>{grupo.creditos}</td></tr>
+                <tr key={grupo.id}><td>{grupo.clave}</td><td>{grupo.materia}</td><td>{grupo.creditos}</td>
+                  {dias.map(({ dia }) => <td key={dia} className="ri-hora"><Horario grupo={grupo} dia={dia} /></td>)}</tr>
               ))}
             </tbody>
           </table>
@@ -137,16 +168,19 @@ function PanelTitulo({ children, extra }) {
   );
 }
 
-function razonImposible(grupo, carga, materiasElegidas) {
-  if (materiasElegidas.has(grupo.materia)) return "Ya elegiste un grupo de esta materia.";
+function razonImposible(grupo, carga, elegidos) {
+  if (elegidos.some((elegido) => elegido.materia === grupo.materia)) return "Ya elegiste un grupo de esta materia.";
   if (grupo.disponibles <= 0) return "El grupo ya no tiene cupo disponible.";
+  const cruce = elegidos.find((elegido) => seCruzan(elegido, grupo));
+  if (cruce) return `El horario se cruza con ${cruce.materia} (grupo ${cruce.clave}).`;
   if (carga.creditos + grupo.creditos > carga.creditosMax) return "Agregar esta materia excede tu carga máxima de créditos.";
   return null;
 }
 
 function Oferta({ carga, editable, modificar, avisar }) {
   const [busqueda, setBusqueda] = useState("");
-  const materiasElegidas = new Set(carga.grupos.filter((grupo) => grupo.seleccionado).map((grupo) => grupo.materia));
+  const elegidos = carga.grupos.filter((grupo) => grupo.seleccionado);
+  const dias = diasDe(carga.grupos);
   const termino = busqueda.trim().toLocaleLowerCase("es-MX");
   const grupos = carga.grupos.filter((grupo) =>
     `${grupo.materia} ${grupo.clave}`.toLocaleLowerCase("es-MX").includes(termino));
@@ -159,15 +193,18 @@ function Oferta({ carga, editable, modificar, avisar }) {
       }>Materias</PanelTitulo>
       <div className="ri-table-scroll">
         <table>
-          <thead><tr><th scope="col">Grupo</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col">Cupo</th><th scope="col"><span className="ri-sr">Acción</span></th></tr></thead>
+          <thead><tr><th scope="col">Grupo</th><th scope="col">Materia</th><th scope="col">Créditos</th>
+            {dias.map(({ nombre }) => <th key={nombre} scope="col">{nombre}</th>)}
+            <th scope="col">Cupo</th><th scope="col"><span className="ri-sr">Acción</span></th></tr></thead>
           <tbody>
             {grupos.map((grupo) => {
-              const razon = grupo.seleccionado ? null : razonImposible(grupo, carga, materiasElegidas);
+              const razon = grupo.seleccionado ? null : razonImposible(grupo, carga, elegidos);
               return (
                 <tr key={grupo.id} className={grupo.seleccionado ? "ri-selected" : undefined}>
                   <td>{grupo.clave}</td>
                   <td className="ri-materia">{grupo.materia}</td>
                   <td>{grupo.creditos}</td>
+                  {dias.map(({ dia }) => <td key={dia} className="ri-hora"><Horario grupo={grupo} dia={dia} /></td>)}
                   <td>{grupo.disponibles}</td>
                   <td>
                     {grupo.seleccionado ? (
@@ -187,7 +224,7 @@ function Oferta({ carga, editable, modificar, avisar }) {
                 </tr>
               );
             })}
-            {grupos.length === 0 && <tr><td colSpan={5} className="ri-empty">No hay grupos que mostrar.</td></tr>}
+            {grupos.length === 0 && <tr><td colSpan={5 + dias.length} className="ri-empty">No hay grupos que mostrar.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -197,6 +234,7 @@ function Oferta({ carga, editable, modificar, avisar }) {
 
 function Seleccionadas({ carga, editable, modificar, confirmar }) {
   const elegidos = carga.grupos.filter((grupo) => grupo.seleccionado);
+  const dias = diasDe(carga.grupos);
   const faltan = carga.creditosMin - carga.creditos;
 
   return (
@@ -207,12 +245,15 @@ function Seleccionadas({ carga, editable, modificar, confirmar }) {
       <div className="ri-seleccion">
         <div className="ri-table-scroll">
           <table>
-            <thead><tr><th scope="col">Grupo</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col"><span className="ri-sr">Acción</span></th></tr></thead>
+            <thead><tr><th scope="col">Grupo</th><th scope="col">Materia</th>
+              {dias.map(({ nombre }) => <th key={nombre} scope="col">{nombre}</th>)}
+              <th scope="col">Créditos</th><th scope="col"><span className="ri-sr">Acción</span></th></tr></thead>
             <tbody>
               {elegidos.map((grupo) => (
                 <tr key={grupo.id}>
                   <td>{grupo.clave}</td>
                   <td className="ri-materia">{grupo.materia}</td>
+                  {dias.map(({ dia }) => <td key={dia} className="ri-hora"><Horario grupo={grupo} dia={dia} /></td>)}
                   <td>{grupo.creditos}</td>
                   <td>
                     <button type="button" className="ri-button ri-button-quitar" disabled={!editable}
@@ -221,7 +262,7 @@ function Seleccionadas({ carga, editable, modificar, confirmar }) {
                   </td>
                 </tr>
               ))}
-              {elegidos.length === 0 && <tr><td colSpan={4} className="ri-empty">Aún no seleccionas materias.</td></tr>}
+              {elegidos.length === 0 && <tr><td colSpan={4 + dias.length} className="ri-empty">Aún no seleccionas materias.</td></tr>}
             </tbody>
           </table>
         </div>

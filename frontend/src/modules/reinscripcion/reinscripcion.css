@@ -254,7 +254,12 @@
   font-size: 13px;
 }
 
-.ri-sesion table { width: 100%; min-width: 520px; border-collapse: collapse; }
+.ri-sesion table { width: 100%; min-width: 860px; border-collapse: collapse; }
+.ri-sesion th, .ri-sesion td.ri-hora, .ri-sesion td:first-child { white-space: nowrap; }
+.ri-hora { font-size: 13px; font-variant-numeric: tabular-nums; }
+.ri-aula { color: #5c6873; }
+.ri-sin-clase { color: #a3adb6; }
+.ri-portal table:has(.ri-hora) { min-width: 760px; }
 .ri-sesion th, .ri-sesion td { padding: 7px 12px; border-bottom: 1px solid #e3e9ee; text-align: center; }
 .ri-sesion th { color: var(--ri-gris); font-size: 13px; font-weight: 400; }
 .ri-sesion th:nth-child(2) { text-align: left; }
@@ -263,7 +268,8 @@
 .ri-sesion tbody tr.ri-selected { background: #ecf6ef; }
 .ri-sesion .ri-empty { padding: 18px; color: var(--ri-gris); }
 
-.ri-seleccion { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; padding: 4px 0 12px; }
+.ri-seleccion { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 16px; padding: 4px 0 12px; }
+.ri-seleccion table { min-width: 700px; }
 .ri-resumen { padding: 10px 14px 0 0; }
 .ri-resumen dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; text-align: center; }
 .ri-resumen dt { color: var(--ri-gris); font-size: 12px; }

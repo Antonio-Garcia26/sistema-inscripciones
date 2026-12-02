@@ -26,6 +26,16 @@ CREATE TABLE reinscripcion.grupo (
     UNIQUE (periodo, materia_id, clave)
 );
 
+-- Una sesión por día (1 = lunes ... 6 = sábado) para cada grupo.
+CREATE TABLE reinscripcion.horario (
+    grupo_id bigint NOT NULL REFERENCES reinscripcion.grupo ON DELETE CASCADE,
+    dia smallint NOT NULL CHECK (dia BETWEEN 1 AND 6),
+    hora_inicio time NOT NULL,
+    hora_fin time NOT NULL CHECK (hora_fin > hora_inicio),
+    aula text NOT NULL DEFAULT '',
+    PRIMARY KEY (grupo_id, dia)
+);
+
 CREATE TABLE reinscripcion.historial (
     alumno text NOT NULL,
     materia_id bigint NOT NULL REFERENCES reinscripcion.materia,
