@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiFetch } from "../../api/client";
 import "./reinscripcion.css";
 
@@ -20,66 +21,233 @@ function mensajeError(error) {
   }
 }
 
-function Grupos({ carga, editable, modificar }) {
-  const [busqueda, setBusqueda] = useState("");
-  const [soloSeleccionados, setSoloSeleccionados] = useState(false);
-  const grupos = carga.grupos.filter((grupo) =>
-    (!soloSeleccionados || grupo.seleccionado) &&
-    `${grupo.materia} ${grupo.clave}`.toLocaleLowerCase("es-MX").includes(busqueda.trim().toLocaleLowerCase("es-MX"))
-  );
+function Dialogo({ titulo, mensaje, onAceptar, onCancelar }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialogo = ref.current;
+    if (dialogo && !dialogo.open) dialogo.showModal();
+  }, []);
 
   return (
-    <section className="ri-panel">
-      <h2>{carga.estado === "ABIERTA" ? "Oferta académica" : "Carga académica"}</h2>
-      <div className="ri-panel-body">
-        <div className="ri-toolbar">
-          <div className="ri-tabs" aria-label="Filtrar grupos">
-            <button type="button" aria-pressed={!soloSeleccionados} onClick={() => setSoloSeleccionados(false)}>Todos los grupos</button>
-            <button type="button" aria-pressed={soloSeleccionados} onClick={() => setSoloSeleccionados(true)}>Mi selección</button>
+    <dialog ref={ref} className="ri-dialog" aria-labelledby="ri-dialog-titulo"
+      onCancel={(evento) => { evento.preventDefault(); (onCancelar ?? onAceptar)(); }}>
+      <h2 id="ri-dialog-titulo">{titulo}</h2>
+      <p>{mensaje}</p>
+      <div className="ri-dialog-actions">
+        {onCancelar && <button type="button" className="ri-button" onClick={onCancelar}>Cancelar</button>}
+        <button type="button" className="ri-button ri-button-primary" autoFocus onClick={onAceptar}>Aceptar</button>
+      </div>
+    </dialog>
+  );
+}
+
+/* Vista del portal: consulta de la cita antes de entrar a la sesión. */
+function Portal({ formulario, children }) {
+  return (
+    <div className="ri-page ri-portal">
+      <div className="ri-shell">
+        <header className="ri-header">
+          <div className="ri-mark" aria-hidden="true">ITT</div>
+          <div><p>Tecnológico Nacional de México</p><p>Instituto Tecnológico de Toluca</p></div>
+        </header>
+        <main className="ri-main">
+          <div className="ri-page-title">
+            <p>Portal del estudiante</p>
+            <h1>Reinscripción</h1>
           </div>
-          <input type="search" aria-label="Buscar materia o grupo" placeholder="Buscar materia o grupo" value={busqueda}
-            onChange={(evento) => setBusqueda(evento.target.value)} />
-        </div>
+          {formulario}
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function CargaAcademica({ carga }) {
+  return (
+    <section className="ri-panel">
+      <h2>Carga académica</h2>
+      <div className="ri-panel-body">
         <div className="ri-table-scroll">
           <table>
-            <thead><tr><th scope="col">Clave</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col">Cupo disponible</th><th scope="col">Acción</th></tr></thead>
+            <thead><tr><th scope="col">Clave</th><th scope="col">Materia</th><th scope="col">Créditos</th></tr></thead>
             <tbody>
-              {grupos.map((grupo) => (
-                <tr key={grupo.id} className={grupo.seleccionado ? "ri-selected" : undefined}>
-                  <td>{grupo.clave}</td><td>{grupo.materia}</td><td>{grupo.creditos}</td><td>{grupo.disponibles}</td>
-                  <td>{carga.estado === "ABIERTA" ? (
-                    <button type="button" className="ri-button ri-button-small"
-                      aria-label={`${grupo.seleccionado ? "Quitar" : "Agregar"} ${grupo.materia}, grupo ${grupo.clave}`}
-                      disabled={!editable || (!grupo.seleccionado && grupo.disponibles <= 0)}
-                      onClick={() => modificar(`/grupos/${grupo.id}`, grupo.seleccionado ? "DELETE" : "PUT")}>
-                      {grupo.seleccionado ? "Quitar" : "Agregar"}
-                    </button>
-                  ) : "Seleccionado"}</td>
-                </tr>
+              {carga.grupos.map((grupo) => (
+                <tr key={grupo.id}><td>{grupo.clave}</td><td>{grupo.materia}</td><td>{grupo.creditos}</td></tr>
               ))}
-              {grupos.length === 0 && <tr><td colSpan={5} className="ri-empty">No hay grupos que mostrar.</td></tr>}
             </tbody>
           </table>
         </div>
-        <div className="ri-footer">
-          <span>{carga.grupos.filter((grupo) => grupo.seleccionado).length} grupos seleccionados</span>
-          {carga.estado === "ABIERTA" && (
-            <button type="button" className="ri-button ri-button-accent"
-              disabled={!editable || carga.creditos < carga.creditosMin || carga.creditos > carga.creditosMax}
-              onClick={() => {
-                if (window.confirm("¿Deseas finalizar tu carga académica?")) modificar("/finalizar", "POST");
-              }}>Finalizar carga</button>
-          )}
-        </div>
+        <p className="ri-footer">{carga.grupos.length} materias · {carga.creditos} créditos</p>
       </div>
     </section>
   );
 }
 
-function CargaPeriodo({ periodo, precarga, id }) {
+/* Vista de la sesión de reinscripción: se muestra solo al entrar a la ventana abierta. */
+function Sesion({ demo, onSalir, children }) {
+  return (
+    <div className="ri-page ri-sesion">
+      <header className="ri-header">
+        <div className="ri-brand">
+          <div className="ri-mark" aria-hidden="true">ITT</div>
+          <div className="ri-brand-text"><p>Tecnológico Nacional de México</p><p>Instituto Tecnológico de Toluca</p></div>
+        </div>
+        <h1>Sistema de reinscripciones</h1>
+        <p className="ri-welcome">Bienvenido{demo && <><br /><strong>Cuenta de demostración</strong></>}</p>
+      </header>
+      <div className="ri-layout">
+        <nav className="ri-nav" aria-label="Menú del alumno">
+          <Link to="/alumno">Portal del alumno</Link>
+          <Link to="/pagos">Pagos</Link>
+          <button type="button" onClick={onSalir}>Salir</button>
+        </nav>
+        <main className="ri-main">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function TiempoSesion({ carga, recibida }) {
+  const desfase = Date.parse(carga.horaServidor) - recibida;
+  const calcular = () => Math.max(0, Date.parse(carga.fin) - (Date.now() + desfase));
+  const [restante, setRestante] = useState(calcular);
+
+  useEffect(() => {
+    const timer = setInterval(() => setRestante(calcular()), 1000);
+    return () => clearInterval(timer);
+  });
+
+  const segundos = Math.ceil(restante / 1000);
+  const texto = `${String(Math.floor(segundos / 60)).padStart(2, "0")}:${String(segundos % 60).padStart(2, "0")}`;
+  return (
+    <div className="ri-timer" data-urgente={segundos <= 300} role="timer" aria-live="off">
+      <span>Tiempo de sesión</span>
+      <strong>{texto}</strong>
+    </div>
+  );
+}
+
+function PanelTitulo({ children, extra }) {
+  return (
+    <div className="ri-tabbar">
+      <h2 className="ri-tab">{children}</h2>
+      {extra}
+    </div>
+  );
+}
+
+function razonImposible(grupo, carga, materiasElegidas) {
+  if (materiasElegidas.has(grupo.materia)) return "Ya elegiste un grupo de esta materia.";
+  if (grupo.disponibles <= 0) return "El grupo ya no tiene cupo disponible.";
+  if (carga.creditos + grupo.creditos > carga.creditosMax) return "Agregar esta materia excede tu carga máxima de créditos.";
+  return null;
+}
+
+function Oferta({ carga, editable, modificar, avisar }) {
+  const [busqueda, setBusqueda] = useState("");
+  const materiasElegidas = new Set(carga.grupos.filter((grupo) => grupo.seleccionado).map((grupo) => grupo.materia));
+  const termino = busqueda.trim().toLocaleLowerCase("es-MX");
+  const grupos = carga.grupos.filter((grupo) =>
+    `${grupo.materia} ${grupo.clave}`.toLocaleLowerCase("es-MX").includes(termino));
+
+  return (
+    <section className="ri-panel">
+      <PanelTitulo extra={
+        <input type="search" className="ri-search" aria-label="Buscar materia o grupo" placeholder="Buscar materia o grupo"
+          value={busqueda} onChange={(evento) => setBusqueda(evento.target.value)} />
+      }>Materias</PanelTitulo>
+      <div className="ri-table-scroll">
+        <table>
+          <thead><tr><th scope="col">Grupo</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col">Cupo</th><th scope="col"><span className="ri-sr">Acción</span></th></tr></thead>
+          <tbody>
+            {grupos.map((grupo) => {
+              const razon = grupo.seleccionado ? null : razonImposible(grupo, carga, materiasElegidas);
+              return (
+                <tr key={grupo.id} className={grupo.seleccionado ? "ri-selected" : undefined}>
+                  <td>{grupo.clave}</td>
+                  <td className="ri-materia">{grupo.materia}</td>
+                  <td>{grupo.creditos}</td>
+                  <td>{grupo.disponibles}</td>
+                  <td>
+                    {grupo.seleccionado ? (
+                      <button type="button" className="ri-button ri-button-quitar" disabled={!editable}
+                        aria-label={`Quitar ${grupo.materia}, grupo ${grupo.clave}`}
+                        onClick={() => modificar(`/grupos/${grupo.id}`, "DELETE")}>Quitar</button>
+                    ) : razon ? (
+                      <button type="button" className="ri-button ri-button-imposible" aria-disabled="true"
+                        aria-label={`Imposible agregar ${grupo.materia}, grupo ${grupo.clave}: ${razon}`}
+                        title={razon} onClick={() => avisar(razon)}>Imposible agregar</button>
+                    ) : (
+                      <button type="button" className="ri-button ri-button-agregar" disabled={!editable}
+                        aria-label={`Agregar ${grupo.materia}, grupo ${grupo.clave}`}
+                        onClick={() => modificar(`/grupos/${grupo.id}`, "PUT")}>Agregar</button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {grupos.length === 0 && <tr><td colSpan={5} className="ri-empty">No hay grupos que mostrar.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Seleccionadas({ carga, editable, modificar, confirmar }) {
+  const elegidos = carga.grupos.filter((grupo) => grupo.seleccionado);
+  const faltan = carga.creditosMin - carga.creditos;
+
+  return (
+    <section className="ri-panel">
+      <PanelTitulo extra={<span className="ri-tab ri-tab-estado">Tu carga no está finalizada</span>}>
+        Materias seleccionadas
+      </PanelTitulo>
+      <div className="ri-seleccion">
+        <div className="ri-table-scroll">
+          <table>
+            <thead><tr><th scope="col">Grupo</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col"><span className="ri-sr">Acción</span></th></tr></thead>
+            <tbody>
+              {elegidos.map((grupo) => (
+                <tr key={grupo.id}>
+                  <td>{grupo.clave}</td>
+                  <td className="ri-materia">{grupo.materia}</td>
+                  <td>{grupo.creditos}</td>
+                  <td>
+                    <button type="button" className="ri-button ri-button-quitar" disabled={!editable}
+                      aria-label={`Quitar ${grupo.materia}, grupo ${grupo.clave}`}
+                      onClick={() => modificar(`/grupos/${grupo.id}`, "DELETE")}>Quitar</button>
+                  </td>
+                </tr>
+              ))}
+              {elegidos.length === 0 && <tr><td colSpan={4} className="ri-empty">Aún no seleccionas materias.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <aside className="ri-resumen" aria-label="Resumen de créditos">
+          <dl>
+            <div><dt>Carga mínima</dt><dd>{carga.creditosMin}</dd></div>
+            <div><dt>Carga máxima</dt><dd>{carga.creditosMax}</dd></div>
+            <div className="ri-resumen-total"><dt>Créditos seleccionados</dt><dd>{carga.creditos}</dd></div>
+          </dl>
+          <button type="button" className="ri-button ri-button-finalizar"
+            disabled={!editable || faltan > 0 || carga.creditos > carga.creditosMax}
+            onClick={() => confirmar("¿Deseas finalizar tu carga académica? Ya no podrás modificarla.",
+              () => modificar("/finalizar", "POST"))}>Finalizar carga</button>
+          {faltan > 0 && <p className="ri-hint">Te faltan {faltan} créditos para la carga mínima.</p>}
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function CargaPeriodo({ periodo, precarga, id, formulario }) {
   const [consulta, setConsulta] = useState(id ? null : precarga);
   const [pendiente, setPendiente] = useState(Boolean(id) || !precarga);
   const [error, setError] = useState("");
+  const [dialogo, setDialogo] = useState(null);
+  const [enSesion, setEnSesion] = useState(false);
   const [reintento, setReintento] = useState(0);
   const endpoint = `/reinscripcion/${encodeURIComponent(periodo)}`;
 
@@ -116,57 +284,107 @@ function CargaPeriodo({ periodo, precarga, id }) {
     return () => clearTimeout(timer);
   }, [consulta, pendiente]);
 
-  async function modificar(ruta, method) {
+  // La sesión termina sola cuando la ventana deja de estar abierta (finalizada o vencida).
+  const sesion = enSesion && carga?.estado === "ABIERTA";
+  useEffect(() => { window.scrollTo(0, 0); }, [sesion]);
+
+  async function modificar(ruta, method, entrar = false) {
     setPendiente(true);
     setError("");
     try {
       const nuevaCarga = await apiFetch(endpoint + ruta, { method });
       setConsulta({ carga: nuevaCarga, recibida: Date.now() });
       setPendiente(false);
+      if (entrar) setEnSesion(true);
     } catch (fallo) {
-      setError(mensajeError(fallo));
+      setDialogo({ titulo: "Error", mensaje: mensajeError(fallo) });
       setReintento((valor) => valor + 1);
     }
   }
 
+  function actualizar() {
+    setError("");
+    setPendiente(true);
+    setReintento((valor) => valor + 1);
+  }
+
+  const cerrar = () => setDialogo(null);
   const editable = carga?.estado === "ABIERTA" && !pendiente;
   const demo = periodo === DEMO && Boolean(precarga);
-  return (
-    <div aria-busy={pendiente}>
-      {pendiente && <p role="status" className="ri-note">Actualizando carga…</p>}
-      {error && <p role="alert" className="ri-note ri-error">{error}</p>}
-      {carga && <>
-        <section className="ri-panel">
-          <h2>Detalle de la reinscripción</h2>
-          <div className="ri-panel-body">
-            <div className="ri-detail-top">
-              <p className="ri-status" data-estado={carga.estado}>{estados[carga.estado]}</p>
-              <div className="ri-actions">
-                <button type="button" className="ri-button" disabled={pendiente} onClick={() => {
-                  setError("");
-                  setPendiente(true);
-                  setReintento((valor) => valor + 1);
-                }}>Actualizar</button>
-                {demo && carga.estado !== "ABIERTA" && (
-                  <button type="button" className="ri-button ri-button-primary" disabled={pendiente}
-                    onClick={() => modificar("/reiniciar-demo", "POST")}>
-                    {carga.estado === "FINALIZADA" ? "Nueva práctica" : "Iniciar práctica"}
-                  </button>
-                )}
-              </div>
-            </div>
-            <dl className="ri-details">
+  const avisos = <>
+    {pendiente && <p role="status" className="ri-note">Actualizando carga…</p>}
+    {error && <p role="alert" className="ri-note ri-error">{error}</p>}
+  </>;
+  const ventana = dialogo && (
+    <Dialogo titulo={dialogo.titulo} mensaje={dialogo.mensaje}
+      onCancelar={dialogo.accion ? cerrar : undefined}
+      onAceptar={() => { cerrar(); dialogo.accion?.(); }} />
+  );
+
+  if (sesion) {
+    return (
+      <Sesion demo={demo} onSalir={() => setEnSesion(false)}>
+        <div className="ri-carga" aria-busy={pendiente}>
+          {avisos}
+          <section className="ri-info" aria-label="Datos de la cita">
+            <dl>
+              <div><dt>Periodo</dt><dd>{periodo}</dd></div>
+              <div><dt>Estado</dt><dd><span className="ri-status">{estados[carga.estado]}</span></dd></div>
               <div><dt>Inicio de cita</dt><dd>{fecha.format(new Date(carga.inicio))}</dd></div>
               <div><dt>Fin de la ventana</dt><dd>{fecha.format(new Date(carga.fin))}</dd></div>
-              <div><dt>Créditos seleccionados</dt><dd><strong>{carga.creditos}</strong> / {carga.creditosMax}</dd></div>
-              <div><dt>Mínimo requerido</dt><dd>{carga.creditosMin} créditos</dd></div>
             </dl>
-          </div>
-        </section>
-        {(carga.estado === "ABIERTA" || carga.grupos.length > 0) &&
-          <Grupos carga={carga} editable={editable} modificar={modificar} />}
-      </>}
-    </div>
+            <div className="ri-actions">
+              <button type="button" className="ri-button" disabled={pendiente} onClick={actualizar}>Actualizar</button>
+              <TiempoSesion carga={carga} recibida={consulta.recibida} />
+            </div>
+          </section>
+          <Oferta carga={carga} editable={editable} modificar={modificar}
+            avisar={(mensaje) => setDialogo({ titulo: "Imposible agregar", mensaje })} />
+          <Seleccionadas carga={carga} editable={editable} modificar={modificar}
+            confirmar={(mensaje, accion) => setDialogo({ titulo: "Confirmar", mensaje, accion })} />
+        </div>
+        {ventana}
+      </Sesion>
+    );
+  }
+
+  return (
+    <Portal formulario={formulario}>
+      <div aria-busy={pendiente}>
+        {avisos}
+        {carga && <>
+          <section className="ri-panel">
+            <h2>Detalle de la reinscripción</h2>
+            <div className="ri-panel-body">
+              <div className="ri-detail-top">
+                <p className="ri-status" data-estado={carga.estado}>{estados[carga.estado]}</p>
+                <div className="ri-actions">
+                  <button type="button" className="ri-button" disabled={pendiente} onClick={actualizar}>Actualizar</button>
+                  {carga.estado === "ABIERTA" && (
+                    <button type="button" className="ri-button ri-button-primary" disabled={pendiente}
+                      onClick={() => setEnSesion(true)}>Entrar a la reinscripción</button>
+                  )}
+                  {demo && carga.estado !== "ABIERTA" && (
+                    <button type="button" className="ri-button ri-button-primary" disabled={pendiente}
+                      onClick={() => modificar("/reiniciar-demo", "POST", true)}>
+                      {carga.estado === "FINALIZADA" ? "Nueva práctica" : "Iniciar práctica"}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <dl className="ri-details">
+                <div><dt>Inicio de cita</dt><dd>{fecha.format(new Date(carga.inicio))}</dd></div>
+                <div><dt>Fin de la ventana</dt><dd>{fecha.format(new Date(carga.fin))}</dd></div>
+                <div><dt>Créditos seleccionados</dt><dd><strong>{carga.creditos}</strong> / {carga.creditosMax}</dd></div>
+                <div><dt>Mínimo requerido</dt><dd>{carga.creditosMin} créditos</dd></div>
+              </dl>
+            </div>
+          </section>
+          {carga.estado !== "ABIERTA" && carga.grupos.length > 0 && <CargaAcademica carga={carga} />}
+        </>}
+      </div>
+      {ventana}
+    </Portal>
   );
 }
 
@@ -190,35 +408,23 @@ function Reinscripcion() {
     return () => controlador.abort();
   }, []);
 
-  return (
-    <div className="ri-page">
-      <div className="ri-shell">
-        <header className="ri-header">
-          <div className="ri-mark" aria-hidden="true">ITT</div>
-          <div><p>Tecnológico Nacional de México</p><p>Instituto Tecnológico de Toluca</p></div>
-        </header>
-        <main className="ri-main">
-          <div className="ri-page-title">
-            <p>Portal del estudiante</p>
-            <h1>Reinscripción</h1>
-          </div>
-          <form className="ri-period" onSubmit={(evento) => {
-            evento.preventDefault();
-            const valor = periodo.trim();
-            if (valor) setSeleccion({ periodo: valor, precarga: valor === DEMO ? demo : null, id: Date.now() });
-          }}>
-            <div className="ri-period-field">
-              <label htmlFor="ri-periodo">Periodo académico</label>
-              <input id="ri-periodo" name="periodo" value={periodo} required onChange={(evento) => setPeriodo(evento.target.value)} />
-            </div>
-            <button type="submit" className="ri-button ri-button-primary">Consultar cita</button>
-            {seleccion?.precarga && <span className="ri-demo">Demostración local</span>}
-          </form>
-          {seleccion && <CargaPeriodo key={`${seleccion.periodo}-${seleccion.id ?? 0}`} {...seleccion} />}
-        </main>
+  const formulario = (
+    <form className="ri-period" onSubmit={(evento) => {
+      evento.preventDefault();
+      const valor = periodo.trim();
+      if (valor) setSeleccion({ periodo: valor, precarga: valor === DEMO ? demo : null, id: Date.now() });
+    }}>
+      <div className="ri-period-field">
+        <label htmlFor="ri-periodo">Periodo académico</label>
+        <input id="ri-periodo" name="periodo" value={periodo} required onChange={(evento) => setPeriodo(evento.target.value)} />
       </div>
-    </div>
+      <button type="submit" className="ri-button ri-button-primary">Consultar cita</button>
+      {seleccion?.precarga && <span className="ri-demo">Demostración local</span>}
+    </form>
   );
+
+  if (!seleccion) return <Portal formulario={formulario} />;
+  return <CargaPeriodo key={`${seleccion.periodo}-${seleccion.id ?? 0}`} {...seleccion} formulario={formulario} />;
 }
 
 export const reinscripcionRoutes = [
