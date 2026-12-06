@@ -1,16 +1,37 @@
-# React + Vite
+# Portal del Estudiante - Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend SPA con React, Vite y Tailwind CSS. La aplicacion conserva los modulos de demostracion y utiliza rutas compatibles con el fallback de Nginx.
 
-Currently, two official plugins are available:
+## Desarrollo local
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Requiere Node.js 20.19 o posterior y npm:
 
-## React Compiler
+```powershell
+npm ci
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Vite inicia en <http://localhost:5173>. Las solicitudes a `/api` se envian al backend Spring Boot en `http://localhost:8080` por defecto. Cambia `API_PROXY_TARGET` para apuntar el proxy de desarrollo a otra direccion.
 
-## Expanding the ESLint configuration
+## Produccion
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```powershell
+npm run build
+npm run preview
+```
+
+La imagen Docker construye la SPA y la sirve con Nginx en el puerto 80. Nginx envia `/api/*` a un servicio Docker llamado `backend` en el puerto 8080. Configura `VITE_API_BASE_URL` al compilar si la API se sirve desde otra ruta.
+
+## Docker independiente
+
+Desde esta carpeta, construye y ejecuta solo el frontend:
+
+```powershell
+docker compose up --build -d
+```
+
+Abre <http://localhost:5173>. Para cambiar el puerto publicado, establece `FRONTEND_PORT` (por ejemplo, `$env:FRONTEND_PORT=5174`). Para detenerlo, ejecuta `docker compose down`.
+
+El contenedor del frontend puede iniciar sin PostgreSQL ni el backend. Las solicitudes a `/api/*` seguiran necesitando el backend disponible.
+
+Los datos que aparecen en los modulos actuales son ficticios. El cliente API se prepara para la integracion futura; las pantallas no consultan ni modifican todavia el backend ni PostgreSQL.

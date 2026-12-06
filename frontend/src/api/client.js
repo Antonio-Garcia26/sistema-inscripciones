@@ -1,25 +1,23 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 
-export async function apiFetch(endpoint, options = {}) {
-  const token = localStorage.getItem("token");
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  };
+export async function apiRequest(path, options = {}) {
+  const endpoint = `${API_BASE_URL}/${String(path).replace(/^\/+/, '')}`
+  const headers = new Headers(options.headers)
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(errorText || `Error HTTP ${response.status}`);
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
   }
 
-  const contentType = response.headers.get("content-type");
-  return contentType && contentType.includes("application/json")
-    ? response.json()
-    : response.text();
+  const response = await fetch(endpoint, { ...options, headers })
+  if (!response.ok) {
+    const detail = await response.text()
+    throw new Error(`API request failed (${response.status}): ${detail || response.statusText}`)
+  }
+
+  if (response.status === 204) {
+    return null
+  }
+
+  return response.json()
 }
+
