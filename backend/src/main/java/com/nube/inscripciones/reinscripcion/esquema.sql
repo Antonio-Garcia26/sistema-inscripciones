@@ -36,6 +36,21 @@ CREATE TABLE reinscripcion.horario (
     PRIMARY KEY (grupo_id, dia)
 );
 
+-- Bloque: paquete de grupos (las materias del semestre) con horario ya armado.
+CREATE TABLE reinscripcion.bloque (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    periodo text NOT NULL,
+    clave text NOT NULL,
+    nombre text NOT NULL DEFAULT '',
+    UNIQUE (periodo, clave)
+);
+
+CREATE TABLE reinscripcion.bloque_grupo (
+    bloque_id bigint NOT NULL REFERENCES reinscripcion.bloque ON DELETE CASCADE,
+    grupo_id bigint NOT NULL REFERENCES reinscripcion.grupo ON DELETE CASCADE,
+    PRIMARY KEY (bloque_id, grupo_id)
+);
+
 CREATE TABLE reinscripcion.historial (
     alumno text NOT NULL,
     materia_id bigint NOT NULL REFERENCES reinscripcion.materia,

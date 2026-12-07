@@ -39,6 +39,11 @@ public class ReinscripcionController {
         return servicio.quitar(alumno(usuario, periodo), periodo, grupo);
     }
 
+    @PostMapping("/bloques/{bloque}/inscribir")
+    public ReinscripcionService.Carga inscribirBloque(Principal usuario, @PathVariable String periodo, @PathVariable long bloque) {
+        return servicio.inscribirBloque(alumno(usuario, periodo), periodo, bloque);
+    }
+
     @PostMapping("/finalizar")
     public ReinscripcionService.Carga finalizar(Principal usuario, @PathVariable String periodo) {
         return servicio.finalizar(alumno(usuario, periodo), periodo);

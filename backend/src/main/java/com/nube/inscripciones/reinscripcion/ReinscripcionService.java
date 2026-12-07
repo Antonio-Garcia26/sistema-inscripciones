@@ -3,6 +3,7 @@ package com.nube.inscripciones.reinscripcion;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -77,6 +78,35 @@ public class ReinscripcionService {
         db.sql("INSERT INTO reinscripcion.seleccion (cita_id, grupo_id) VALUES (:cita, :grupo)")
             .param("cita", cita.id()).param("grupo", grupoId).update();
         return carga(cita);
+    }
+
+    /**
+     * Inscribe al alumno en todos los grupos del bloque y finaliza su carga en un solo paso.
+     * Cada grupo pasa por las mismas reglas que agregar(); si alguno falla no se guarda nada.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Carga inscribirBloque(String alumno, String periodo, long bloqueId) {
+        Cita cita = cita(alumno, periodo);
+        exigirAbierta(cita, ahora());
+        String clave = db.sql("SELECT clave FROM reinscripcion.bloque WHERE id = :bloque AND periodo = :periodo")
+            .param("bloque", bloqueId).param("periodo", periodo).query(String.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloque inexistente en el periodo"));
+        // Orden fijo por id para que dos inscripciones simultáneas bloqueen los grupos en el mismo orden.
+        List<Long> grupos = db.sql("SELECT grupo_id FROM reinscripcion.bloque_grupo WHERE bloque_id = :bloque ORDER BY grupo_id")
+            .param("bloque", bloqueId).query(Long.class).list();
+        if (grupos.isEmpty()) {
+            throw conflicto("El bloque " + clave + " no tiene grupos");
+        }
+        db.sql("DELETE FROM reinscripcion.seleccion WHERE cita_id = :cita").param("cita", cita.id()).update();
+        try {
+            for (long grupo : grupos) {
+                agregar(alumno, periodo, grupo);
+            }
+            return finalizar(alumno, periodo);
+        } catch (ResponseStatusException error) {
+            throw new ResponseStatusException(error.getStatusCode(),
+                "No se pudo inscribir el bloque " + clave + ": " + error.getReason());
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -224,8 +254,22 @@ public class ReinscripcionService {
             }).list();
         var grupos = filas.stream().map(f -> new Opcion(f.id(), f.clave(), f.materia(), f.creditos(),
             f.seleccionado(), f.disponibles(), horarios.getOrDefault(f.id(), List.of()))).toList();
+        Map<Long, BloqueOpcion> bloques = new LinkedHashMap<>();
+        db.sql("""
+            SELECT b.id, b.clave, b.nombre, bg.grupo_id FROM reinscripcion.bloque b
+            LEFT JOIN reinscripcion.bloque_grupo bg ON bg.bloque_id = b.id
+            WHERE b.periodo = :periodo ORDER BY b.clave, bg.grupo_id
+            """).param("periodo", cita.periodo()).query((rs, row) -> {
+                String clave = rs.getString("clave");
+                String nombre = rs.getString("nombre");
+                var bloque = bloques.computeIfAbsent(rs.getLong("id"),
+                    id -> new BloqueOpcion(id, clave, nombre, new ArrayList<>()));
+                long grupo = rs.getLong("grupo_id");
+                if (!rs.wasNull()) bloque.grupos().add(grupo);
+                return null;
+            }).list();
         return new Carga(cita.inicio(), cita.fin(), cita.finalizadaEn(), ahora, estado,
-            creditos(cita.id()), cita.creditosMin(), cita.creditosMax(), grupos);
+            creditos(cita.id()), cita.creditosMin(), cita.creditosMax(), grupos, List.copyOf(bloques.values()));
     }
 
     private static ResponseStatusException conflicto(String mensaje) {
@@ -255,6 +299,10 @@ public class ReinscripcionService {
     public record Opcion(long id, String clave, String materia, int creditos, boolean seleccionado, long disponibles,
                          List<Sesion> horario) {}
 
+    /** Bloque: paquete de grupos con horario ya armado. grupos son los id de Opcion. */
+    public record BloqueOpcion(long id, String clave, String nombre, List<Long> grupos) {}
+
     public record Carga(Instant inicio, Instant fin, Instant finalizadaEn, Instant horaServidor,
-                        String estado, int creditos, int creditosMin, int creditosMax, List<Opcion> grupos) {}
+                        String estado, int creditos, int creditosMin, int creditosMax, List<Opcion> grupos,
+                        List<BloqueOpcion> bloques) {}
 }

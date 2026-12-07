@@ -115,6 +115,34 @@ class ReinscripcionPostgresTests {
         assertEquals(6, motor.agregar(alumno, periodo, tarde).creditos());
     }
 
+    @Test
+    void inscribeUnBloqueCompletoONadaSiAlgunGrupoFalla() {
+        long algebra = materia(3, "Álgebra");
+        long dibujo = materia(3, "Dibujo");
+        long bloqueLibre = bloque("A", grupo(algebra, "A", 5), grupo(dibujo, "A", 5));
+        long bloqueLleno = bloque("B", grupo(algebra, "B", 5), grupo(dibujo, "B", 0));
+        String alumno = cita("bloques", -60);
+
+        var fallo = assertThrows(ResponseStatusException.class, () -> motor.inscribirBloque(alumno, periodo, bloqueLleno));
+        assertEquals("No se pudo inscribir el bloque B: El grupo ya no tiene cupo", fallo.getReason());
+        assertEquals(0, motor.consultar(alumno, periodo).creditos());
+
+        var carga = motor.inscribirBloque(alumno, periodo, bloqueLibre);
+        assertEquals("FINALIZADA", carga.estado());
+        assertEquals(6, carga.creditos());
+        assertEquals(List.of("B", "A"), List.of(carga.bloques().get(1).clave(), carga.bloques().get(0).clave()));
+    }
+
+    private long bloque(String clave, long... grupos) {
+        long id = db.sql("INSERT INTO reinscripcion.bloque (periodo, clave) VALUES (:periodo, :clave) RETURNING id")
+            .param("periodo", periodo).param("clave", clave).query(Long.class).single();
+        for (long grupo : grupos) {
+            db.sql("INSERT INTO reinscripcion.bloque_grupo (bloque_id, grupo_id) VALUES (:bloque, :grupo)")
+                .param("bloque", id).param("grupo", grupo).update();
+        }
+        return id;
+    }
+
     private void horario(long grupo, int dia, String inicio, String fin) {
         db.sql("""
             INSERT INTO reinscripcion.horario (grupo_id, dia, hora_inicio, hora_fin, aula)
