@@ -8,6 +8,8 @@ CREATE TABLE reinscripcion.cita (
     creditos_min integer NOT NULL CHECK (creditos_min >= 0),
     creditos_max integer NOT NULL CHECK (creditos_max >= creditos_min),
     finalizada_en timestamptz,
+    -- Semestre que cursará el alumno; limita los bloques que puede elegir. NULL = todos.
+    semestre smallint CHECK (semestre BETWEEN 1 AND 12),
     UNIQUE (alumno, periodo)
 );
 
@@ -42,6 +44,8 @@ CREATE TABLE reinscripcion.bloque (
     periodo text NOT NULL,
     clave text NOT NULL,
     nombre text NOT NULL DEFAULT '',
+    -- Semestre al que pertenece el bloque según la retícula. NULL = cualquier semestre.
+    semestre smallint CHECK (semestre BETWEEN 1 AND 12),
     UNIQUE (periodo, clave)
 );
 

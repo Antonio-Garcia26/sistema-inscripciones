@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../api/client";
 import "./reinscripcion.css";
 
-const DEMO = "DEMO";
+/* Periodos de práctica que trae demo.sql: uno por semestre (DEMO6, DEMO7 y DEMO8). */
+const PERIODOS_DEMO = ["DEMO6", "DEMO7", "DEMO8"];
+const DEMO = "DEMO7";
 const DIAS = [
   { dia: 1, corto: "Lun", nombre: "Lunes" },
   { dia: 2, corto: "Mar", nombre: "Martes" },
@@ -168,12 +170,55 @@ function ListaMaterias({ grupos, colores }) {
 function Encabezado({ children }) {
   return (
     <header className="ri-header">
-      <div className="ri-brand">
-        <div className="ri-mark" aria-hidden="true">ITT</div>
-        <div><p>Tecnológico Nacional de México</p><p>Instituto Tecnológico de Toluca</p></div>
+      <div className="ri-inst">
+        <div className="ri-ancho ri-brand">
+          <div className="ri-mark" aria-hidden="true">ITT</div>
+          <div><p>Tecnológico Nacional de México</p><p>Instituto Tecnológico de Toluca</p></div>
+        </div>
       </div>
-      {children}
+      <div className="ri-sistema">
+        <div className="ri-ancho">
+          <span>Sistema de Reinscripción</span>
+          {children}
+        </div>
+      </div>
     </header>
+  );
+}
+
+function Pie() {
+  return (
+    <footer className="ri-pie">
+      <div className="ri-ancho">
+        <span>Departamento de Servicios Escolares</span>
+        <span>Instituto Tecnológico de Toluca · Tecnológico Nacional de México</span>
+      </div>
+    </footer>
+  );
+}
+
+function Panel({ titulo, acciones, children, ...resto }) {
+  return (
+    <section className="ri-panel" {...resto}>
+      <div className="ri-panel-titulo">
+        <h2>{titulo}</h2>
+        {acciones}
+      </div>
+      <div className="ri-panel-cuerpo">{children}</div>
+    </section>
+  );
+}
+
+function Titulo({ migas, children, lead, extra }) {
+  return (
+    <div className="ri-titulo">
+      <div>
+        <nav className="ri-migas" aria-label="Ubicación">{migas.join(" › ")}</nav>
+        <h1>{children}</h1>
+        {lead && <p className="ri-lead">{lead}</p>}
+      </div>
+      {extra}
+    </div>
   );
 }
 
@@ -204,28 +249,28 @@ function TarjetaBloque({ bloque, colores, elegido, motivo, onElegir }) {
   return (
     <article className="ri-bloque" data-elegido={elegido} data-lleno={lleno || undefined}
       onClick={() => !lleno && onElegir()}>
-      <div className="ri-bloque-top">
-        <span className="ri-bloque-letra" aria-hidden="true">{bloque.clave}</span>
-        <div>
-          <h3>Bloque {bloque.clave}</h3>
-          {bloque.nombre && <p>{bloque.nombre}</p>}
-        </div>
+      <div className="ri-bloque-cabeza">
+        <h3>Bloque {bloque.clave}</h3>
+        {bloque.nombre && <span>{bloque.nombre}</span>}
         {elegido && <span className="ri-check" aria-hidden="true">✓</span>}
       </div>
-      <Calendario grupos={bloque.grupos} colores={colores} mini />
-      <dl className="ri-bloque-datos">
-        <div><dt>Horario</dt><dd>{bloque.desde !== null ? `${textoHora(bloque.desde)} a ${textoHora(bloque.hasta)}` : "—"}</dd></div>
-        <div><dt>Lugares</dt><dd>
-          {lleno ? <span className="ri-tag ri-tag-lleno">Lleno</span>
-            : bloque.lugares <= POCOS_LUGARES ? <span className="ri-tag ri-tag-pocos">Quedan {bloque.lugares}</span>
-            : bloque.lugares}
-        </dd></div>
-      </dl>
-      <button type="button" className={elegido ? "ri-btn ri-btn-pri" : "ri-btn ri-btn-sec"} disabled={lleno}
-        aria-pressed={elegido} onClick={(evento) => { evento.stopPropagation(); onElegir(); }}>
-        {lleno ? "Sin lugares" : elegido ? "Seleccionado" : "Ver este bloque"}
-      </button>
-      {motivo && !lleno && <p className="ri-aviso-mini">{motivo}</p>}
+      <div className="ri-bloque-cuerpo">
+        <Calendario grupos={bloque.grupos} colores={colores} mini />
+        <dl className="ri-bloque-datos">
+          <div><dt>Horario</dt><dd>{bloque.desde !== null ? `${textoHora(bloque.desde)} a ${textoHora(bloque.hasta)} h` : "—"}</dd></div>
+          <div><dt>Materias</dt><dd>{bloque.grupos.length} · {bloque.creditos} créditos</dd></div>
+          <div><dt>Lugares disponibles</dt><dd>
+            {lleno ? <span className="ri-tag ri-tag-lleno">Cupo lleno</span>
+              : bloque.lugares <= POCOS_LUGARES ? <span className="ri-tag ri-tag-pocos">Últimos {bloque.lugares}</span>
+              : bloque.lugares}
+          </dd></div>
+        </dl>
+        <button type="button" className={elegido ? "ri-btn ri-btn-pri" : "ri-btn ri-btn-sec"} disabled={lleno}
+          aria-pressed={elegido} onClick={(evento) => { evento.stopPropagation(); onElegir(); }}>
+          {lleno ? "Sin cupo" : elegido ? "Bloque seleccionado" : "Seleccionar"}
+        </button>
+        {motivo && !lleno && <p className="ri-aviso-mini">{motivo}</p>}
+      </div>
     </article>
   );
 }
@@ -258,53 +303,56 @@ function ElegirBloque({ carga, recibida, pendiente, demo, onSalir, onInscribir }
         <TiempoRestante carga={carga} recibida={recibida} />
       </Encabezado>
       <main className="ri-shell">
-        <div className="ri-titulo">
-          <div>
-            <p className="ri-eyebrow">Reinscripción{demo && " · Demostración"}</p>
-            <h1>Elige tu bloque</h1>
-            <p className="ri-lead">Todos los bloques tienen las mismas materias de tu semestre. Solo cambia el horario: elige el que mejor te acomode.</p>
-          </div>
-          <button type="button" className="ri-btn ri-btn-link" onClick={onSalir}>Salir</button>
-        </div>
+        <Titulo migas={["Inicio", "Reinscripción", "Selección de bloque"]}
+          lead="Todos los bloques incluyen las mismas materias de tu semestre; solo cambia el horario. Selecciona el que mejor se ajuste a tus actividades."
+          extra={<button type="button" className="ri-btn ri-btn-sec" onClick={onSalir}>Volver al portal</button>}>
+          Selección de bloque
+          {carga.semestre && <span className="ri-tag ri-tag-titulo">{carga.semestre}° semestre</span>}
+          {demo && <span className="ri-tag ri-tag-titulo">Demostración</span>}
+        </Titulo>
 
         <ol className="ri-pasos" aria-label="Pasos">
-          <li data-estado={paso === 1 ? "actual" : "hecho"}><span>1</span>Elige un bloque</li>
-          <li data-estado={paso === 2 ? "actual" : undefined}><span>2</span>Revisa tu horario</li>
-          <li><span>3</span>Confirma</li>
+          <li data-estado={paso === 1 ? "actual" : "hecho"}><span>1</span>Seleccionar bloque</li>
+          <li data-estado={paso === 2 ? "actual" : undefined}><span>2</span>Revisar horario</li>
+          <li><span>3</span>Confirmar inscripción</li>
         </ol>
 
-        {bloques.length === 0
-          ? <p className="ri-nota">No hay bloques disponibles para este periodo.</p>
-          : <div className="ri-bloques">
-              {bloques.map((bloque) => (
-                <TarjetaBloque key={bloque.id} bloque={bloque} colores={colores} elegido={bloque.id === elegidoId}
-                  motivo={motivoDe(bloque)} onElegir={() => elegir(bloque)} />
-              ))}
-            </div>}
+        <Panel titulo="Bloques disponibles">
+          {bloques.length === 0
+            ? <p className="ri-nota">No hay bloques disponibles para este periodo.</p>
+            : <div className="ri-bloques">
+                {bloques.map((bloque) => (
+                  <TarjetaBloque key={bloque.id} bloque={bloque} colores={colores} elegido={bloque.id === elegidoId}
+                    motivo={motivoDe(bloque)} onElegir={() => elegir(bloque)} />
+                ))}
+              </div>}
+        </Panel>
 
         {elegido && (
-          <section ref={detalleRef} className="ri-detalle" aria-labelledby="ri-detalle-titulo">
-            <div className="ri-detalle-cabeza">
-              <div>
-                <h2 id="ri-detalle-titulo">Bloque {elegido.clave}{elegido.nombre && ` · ${elegido.nombre}`}</h2>
-                <p>{elegido.grupos.length} materias · {elegido.creditos} créditos · {elegido.lugares} lugares disponibles</p>
+          <div ref={detalleRef} className="ri-ancla">
+            <Panel titulo={`Horario del Bloque ${elegido.clave}${elegido.nombre ? ` · ${elegido.nombre}` : ""}`}>
+              <p className="ri-resumen">
+                <span><strong>{elegido.grupos.length}</strong> materias</span>
+                <span><strong>{elegido.creditos}</strong> créditos</span>
+                <span><strong>{elegido.lugares}</strong> lugares disponibles</span>
+              </p>
+              <Calendario grupos={elegido.grupos} colores={colores} />
+              <h3 className="ri-subtitulo">Materias incluidas</h3>
+              <ListaMaterias grupos={elegido.grupos} colores={colores} />
+              <div className="ri-confirmar">
+                {motivo
+                  ? <p className="ri-aviso">{motivo} Selecciona otro bloque o acude a Servicios Escolares.</p>
+                  : <p className="ri-muted">Al confirmar quedarás inscrito en las {elegido.grupos.length} materias de este bloque. Esta operación no se puede modificar.</p>}
+                <button type="button" className="ri-btn ri-btn-ok ri-btn-grande" disabled={pendiente || Boolean(motivo) || elegido.lugares <= 0}
+                  onClick={() => onInscribir(elegido)}>
+                  Inscribirme en el Bloque {elegido.clave}
+                </button>
               </div>
-            </div>
-            <Calendario grupos={elegido.grupos} colores={colores} />
-            <h3 className="ri-subtitulo">Materias incluidas</h3>
-            <ListaMaterias grupos={elegido.grupos} colores={colores} />
-            <div className="ri-confirmar">
-              {motivo
-                ? <p className="ri-aviso">{motivo} Elige otro bloque o acude a Servicios Escolares.</p>
-                : <p className="ri-muted">Al confirmar quedarás inscrito en las {elegido.grupos.length} materias de este bloque. Ya no podrás cambiarlo.</p>}
-              <button type="button" className="ri-btn ri-btn-ok ri-btn-grande" disabled={pendiente || Boolean(motivo) || elegido.lugares <= 0}
-                onClick={() => onInscribir(elegido)}>
-                Inscribirme en el Bloque {elegido.clave}
-              </button>
-            </div>
-          </section>
+            </Panel>
+          </div>
         )}
       </main>
+      <Pie />
     </div>
   );
 }
@@ -316,15 +364,11 @@ function Portal({ formulario, children }) {
     <div className="ri-page">
       <Encabezado />
       <main className="ri-shell">
-        <div className="ri-titulo">
-          <div>
-            <p className="ri-eyebrow">Portal del estudiante</p>
-            <h1>Reinscripción</h1>
-          </div>
-        </div>
+        <Titulo migas={["Inicio", "Reinscripción"]}>Reinscripción</Titulo>
         {formulario}
         {children}
       </main>
+      <Pie />
     </div>
   );
 }
@@ -335,56 +379,124 @@ function bloqueInscrito(carga) {
     bloque.grupos.length === elegidos.size && bloque.grupos.every((id) => elegidos.has(id)));
 }
 
-function EstadoCita({ carga, demo, pendiente, onEntrar, onPractica, onActualizar }) {
-  const fin = hora.format(new Date(carga.fin));
-  const contenido = {
-    PENDIENTE: { tono: "info", titulo: "Tu turno aún no empieza",
-      texto: `Podrás elegir tu bloque a partir del ${fecha.format(new Date(carga.inicio))}.` },
-    ABIERTA: { tono: "ok", titulo: "¡Es tu turno!",
-      texto: `Tienes hasta las ${fin} para elegir tu bloque.` },
-    VENCIDA: { tono: "error", titulo: "Tu turno terminó",
-      texto: "No elegiste un bloque a tiempo. Acude a Servicios Escolares." },
-    FINALIZADA: { tono: "ok", titulo: "Inscripción completa", texto: "Este es tu horario para el semestre." },
-  }[carga.estado];
+/* Datos ficticios del alumno de demostración. Con el inicio de sesión vendrán del módulo académico. */
+const ALUMNO_DEMO = {
+  nombre: "ALUMNO DE DEMOSTRACIÓN",
+  control: "00000000",
+  carrera: "INGENIERÍA EN SISTEMAS COMPUTACIONALES",
+  especialidad: "TECNOLOGÍAS EMERGENTES",
+  correo: "alumno.demo@escuela.edu.mx",
+};
 
+const ESTATUS = {
+  PENDIENTE: "PENDIENTE DE REINSCRIPCIÓN",
+  ABIERTA: "EN REINSCRIPCIÓN",
+  VENCIDA: "REINSCRIPCIÓN NO REALIZADA",
+  FINALIZADA: "REINSCRITO",
+};
+
+function DatosAlumno({ carga, periodo, alumno }) {
   return (
-    <section className="ri-estado" data-tono={contenido.tono}>
-      <div>
-        <h2>{contenido.titulo}</h2>
-        <p>{contenido.texto}</p>
+    <Panel titulo="Información del alumno">
+      <div className="ri-alumno">
+        <div className="ri-alumno-nombre">
+          <p className="ri-estado-etiqueta">Nombre</p>
+          <h2>{alumno?.nombre ?? "Alumno autenticado"}</h2>
+          {alumno && <p className="ri-alumno-correo"><span>Correo institucional:</span> {alumno.correo}</p>}
+        </div>
+        <ul className="ri-alumno-datos">
+          {alumno && <>
+            <li><strong>Número de control:</strong> {alumno.control}</li>
+            <li><strong>Carrera:</strong> {alumno.carrera}</li>
+            <li><strong>Especialidad:</strong> {alumno.especialidad}</li>
+          </>}
+          {carga.semestre && <li><strong>Semestre a cursar:</strong> {carga.semestre}°</li>}
+          <li><strong>Periodo:</strong> {periodo}</li>
+          <li><strong>Créditos permitidos:</strong> {carga.creditosMin === carga.creditosMax
+            ? carga.creditosMin : `${carga.creditosMin} a ${carga.creditosMax}`}</li>
+          <li><strong>Estatus:</strong> <span className="ri-estatus" data-estado={carga.estado}>{ESTATUS[carga.estado]}</span></li>
+        </ul>
       </div>
-      <div className="ri-acciones">
-        <button type="button" className="ri-btn ri-btn-sec" disabled={pendiente} onClick={onActualizar}>Actualizar</button>
-        {carga.estado === "ABIERTA" &&
-          <button type="button" className="ri-btn ri-btn-pri" disabled={pendiente} onClick={onEntrar}>Elegir mi bloque</button>}
-        {demo && carga.estado !== "ABIERTA" &&
-          <button type="button" className="ri-btn ri-btn-pri" disabled={pendiente} onClick={onPractica}>
-            {carga.estado === "FINALIZADA" ? "Nueva práctica" : "Iniciar práctica"}
-          </button>}
-      </div>
-    </section>
+    </Panel>
   );
 }
 
-function MiHorario({ carga }) {
+const ICONOS = {
+  bloque: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4M8 14h3M13 14h3M8 17h3" /></>,
+  reloj: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  practica: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4h4" /></>,
+  imprimir: <><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2" /><rect x="6" y="14" width="12" height="7" /></>,
+  actualizar: <><path d="M20 12a8 8 0 1 1-2.4-5.7" /><path d="M20 4v4h-4" /></>,
+  listo: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+};
+
+function Icono({ nombre }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round">{ICONOS[nombre]}</svg>
+  );
+}
+
+function Accion({ icono, titulo, texto, tono = "normal", disabled, onClick }) {
+  return (
+    <button type="button" className="ri-accion" data-tono={tono} disabled={disabled} onClick={onClick}>
+      <span className="ri-accion-icono"><Icono nombre={icono} /></span>
+      <span className="ri-accion-texto"><strong>{titulo}</strong><span>{texto}</span></span>
+    </button>
+  );
+}
+
+function PanelReinscripcion({ carga, demo, pendiente, onEntrar, onPractica, onActualizar }) {
+  const fin = hora.format(new Date(carga.fin));
+  const principal = {
+    PENDIENTE: { icono: "reloj", tono: "espera", titulo: "Tu turno aún no empieza",
+      texto: `Podrás elegir tu bloque a partir del ${fecha.format(new Date(carga.inicio))}.`, disabled: true },
+    ABIERTA: { icono: "bloque", tono: "destacado", titulo: "¡Es tu turno! Elegir mi bloque",
+      texto: `Tienes hasta las ${fin} para elegir tu bloque.`, onClick: onEntrar },
+    VENCIDA: { icono: "reloj", tono: "alerta", titulo: "Tu turno terminó",
+      texto: "No elegiste un bloque a tiempo. Acude a Servicios Escolares.", disabled: true },
+    FINALIZADA: { icono: "listo", tono: "listo", titulo: "Reinscripción completa",
+      texto: "Ya tienes tu carga de materias del semestre.", disabled: true },
+  }[carga.estado];
+
+  return (
+    <Panel titulo="Reinscripción">
+      <div className="ri-acciones-grid">
+        <Accion {...principal} disabled={principal.disabled || pendiente} />
+        <div className="ri-acciones-sec">
+          {demo && carga.estado !== "ABIERTA" &&
+            <Accion icono="practica" titulo={carga.estado === "FINALIZADA" ? "Nueva práctica" : "Iniciar práctica"}
+              texto="Abre un turno de 20 minutos para practicar." disabled={pendiente} onClick={onPractica} />}
+          <Accion icono="imprimir" titulo="Imprimir carga" texto="Tu carga y horario en papel."
+            disabled={carga.estado !== "FINALIZADA"} onClick={() => window.print()} />
+          <Accion icono="actualizar" titulo="Actualizar" texto="Consulta de nuevo tu estado."
+            disabled={pendiente} onClick={onActualizar} />
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function CargaMaterias({ carga }) {
   const grupos = carga.grupos.filter((grupo) => grupo.seleccionado)
     .sort((a, b) => a.materia.localeCompare(b.materia, "es"));
-  if (grupos.length === 0) return null;
   const bloque = bloqueInscrito(carga);
   const colores = coloresDe(grupos);
+  const titulo = `Carga de materias${bloque ? ` · Bloque ${bloque.clave}${bloque.nombre ? ` (${bloque.nombre})` : ""}` : ""}`;
+
   return (
-    <section className="ri-detalle">
-      <div className="ri-detalle-cabeza">
-        <div>
-          <h2>Mi horario{bloque && ` · Bloque ${bloque.clave}${bloque.nombre ? ` (${bloque.nombre})` : ""}`}</h2>
-          <p>{grupos.length} materias · {carga.creditos} créditos</p>
+    <Panel titulo={titulo}>
+      <p className="ri-resumen">
+        <span><strong>{grupos.length}</strong> materias</span>
+        <span><strong>{grupos.length ? carga.creditos : 0}</strong> créditos</span>
+      </p>
+      {grupos.length === 0 ? (
+        <div className="ri-carga-vacia">
+          <strong>Aún no tienes materias inscritas.</strong>
+          <span>Tu carga aparecerá aquí cuando te inscribas en un bloque.</span>
         </div>
-        <button type="button" className="ri-btn ri-btn-sec" onClick={() => window.print()}>Imprimir</button>
-      </div>
-      <Calendario grupos={grupos} colores={colores} />
-      <h3 className="ri-subtitulo">Materias</h3>
-      <ListaMaterias grupos={grupos} colores={colores} />
-    </section>
+      ) : <Calendario grupos={grupos} colores={colores} />}
+    </Panel>
   );
 }
 
@@ -469,7 +581,7 @@ function CargaPeriodo({ periodo, precarga, id, formulario }) {
   }
 
   const cerrar = () => setDialogo(null);
-  const demo = periodo === DEMO && Boolean(precarga);
+  const demo = PERIODOS_DEMO.includes(periodo) && Boolean(carga);
   const avisos = <>
     {pendiente && <p role="status" className="ri-nota">Actualizando…</p>}
     {error && <p role="alert" className="ri-nota ri-nota-error">{error}</p>}
@@ -493,10 +605,11 @@ function CargaPeriodo({ periodo, precarga, id, formulario }) {
       <div className="ri-carga" aria-busy={pendiente}>
         {avisos}
         {carga && <>
-          <EstadoCita carga={carga} demo={demo} pendiente={pendiente} onActualizar={actualizar}
+          <DatosAlumno carga={carga} periodo={periodo} alumno={demo ? ALUMNO_DEMO : null} />
+          <PanelReinscripcion carga={carga} demo={demo} pendiente={pendiente} onActualizar={actualizar}
             onEntrar={() => setEligiendo(true)}
             onPractica={() => modificar("/reiniciar-demo", "POST", () => setEligiendo(true))} />
-          {carga.estado !== "ABIERTA" && <MiHorario carga={carga} />}
+          <CargaMaterias carga={carga} />
         </>}
       </div>
       {ventana}
@@ -533,7 +646,8 @@ function Reinscripcion() {
       <label htmlFor="ri-periodo">Periodo</label>
       <input id="ri-periodo" name="periodo" value={periodo} required onChange={(evento) => setPeriodo(evento.target.value)} />
       <button type="submit" className="ri-btn ri-btn-sec">Consultar</button>
-      {seleccion?.precarga && <span className="ri-tag">Demostración</span>}
+      {demo && <span className="ri-periodo-ayuda">Periodos de práctica: {PERIODOS_DEMO.join(", ")}</span>}
+      {demo && PERIODOS_DEMO.includes(seleccion?.periodo) && <span className="ri-tag">Demostración</span>}
     </form>
   );
 

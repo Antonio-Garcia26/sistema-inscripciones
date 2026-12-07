@@ -2,6 +2,7 @@ package com.nube.inscripciones.reinscripcion;
 
 import java.security.Principal;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -13,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/reinscripcion/{periodo}")
 public class ReinscripcionController {
 
-    private static final String PERIODO_DEMO = "DEMO";
+    /** Periodos de práctica: uno por semestre (DEMO6, DEMO7, DEMO8...). */
+    private static final Pattern PERIODO_DEMO = Pattern.compile("DEMO[0-9]+");
     private static final String ALUMNO_DEMO = "alumno-demostracion";
     private final ReinscripcionService servicio;
     private final boolean demoHabilitada;
@@ -54,7 +56,7 @@ public class ReinscripcionController {
         if (!esDemo(periodo)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Demostración no disponible");
         }
-        return servicio.reiniciarDemo(ALUMNO_DEMO, PERIODO_DEMO);
+        return servicio.reiniciarDemo(ALUMNO_DEMO, periodo);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -63,7 +65,7 @@ public class ReinscripcionController {
     }
 
     private boolean esDemo(String periodo) {
-        return demoHabilitada && PERIODO_DEMO.equals(periodo);
+        return demoHabilitada && PERIODO_DEMO.matcher(periodo).matches();
     }
 
     private String alumno(Principal usuario, String periodo) {

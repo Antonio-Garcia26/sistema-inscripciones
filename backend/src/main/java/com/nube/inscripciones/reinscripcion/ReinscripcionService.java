@@ -88,9 +88,12 @@ public class ReinscripcionService {
     public Carga inscribirBloque(String alumno, String periodo, long bloqueId) {
         Cita cita = cita(alumno, periodo);
         exigirAbierta(cita, ahora());
-        String clave = db.sql("SELECT clave FROM reinscripcion.bloque WHERE id = :bloque AND periodo = :periodo")
-            .param("bloque", bloqueId).param("periodo", periodo).query(String.class).optional()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloque inexistente en el periodo"));
+        String clave = db.sql("""
+            SELECT clave FROM reinscripcion.bloque
+            WHERE id = :bloque AND periodo = :periodo AND (:semestre = 0 OR semestre IS NULL OR semestre = :semestre)
+            """).param("bloque", bloqueId).param("periodo", periodo).param("semestre", cita.semestre())
+            .query(String.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloque inexistente para tu semestre"));
         // Orden fijo por id para que dos inscripciones simultáneas bloqueen los grupos en el mismo orden.
         List<Long> grupos = db.sql("SELECT grupo_id FROM reinscripcion.bloque_grupo WHERE bloque_id = :bloque ORDER BY grupo_id")
             .param("bloque", bloqueId).query(Long.class).list();
@@ -159,13 +162,13 @@ public class ReinscripcionService {
 
     private Cita cita(String alumno, String periodo) {
         return db.sql("""
-            SELECT id, alumno, periodo, inicio, creditos_min, creditos_max, finalizada_en
+            SELECT id, alumno, periodo, inicio, creditos_min, creditos_max, finalizada_en, coalesce(semestre, 0) AS semestre
             FROM reinscripcion.cita WHERE alumno = :alumno AND periodo = :periodo FOR UPDATE
             """).param("alumno", alumno).param("periodo", periodo).query((rs, row) -> {
                 var finalizada = rs.getTimestamp("finalizada_en");
                 return new Cita(rs.getLong("id"), rs.getString("alumno"), rs.getString("periodo"),
                     rs.getTimestamp("inicio").toInstant(), rs.getInt("creditos_min"),
-                    rs.getInt("creditos_max"), finalizada == null ? null : finalizada.toInstant());
+                    rs.getInt("creditos_max"), finalizada == null ? null : finalizada.toInstant(), rs.getInt("semestre"));
             }).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No tienes cita en este periodo"));
     }
 
@@ -237,9 +240,12 @@ public class ReinscripcionService {
              AS disponibles FROM reinscripcion.grupo g
              JOIN reinscripcion.materia m ON m.id = g.materia_id
              LEFT JOIN reinscripcion.seleccion s ON s.grupo_id = g.id AND s.cita_id = :cita
-             WHERE g.periodo = :periodo AND (:abierta OR s.cita_id IS NOT NULL)
+             WHERE g.periodo = :periodo AND (s.cita_id IS NOT NULL OR (:abierta AND (:semestre = 0
+                OR NOT EXISTS (SELECT 1 FROM reinscripcion.bloque_grupo bg WHERE bg.grupo_id = g.id)
+                OR EXISTS (SELECT 1 FROM reinscripcion.bloque_grupo bg JOIN reinscripcion.bloque b ON b.id = bg.bloque_id
+                           WHERE bg.grupo_id = g.id AND (b.semestre IS NULL OR b.semestre = :semestre)))))
              ORDER BY m.nombre, g.clave
-            """).param("ahora", java.sql.Timestamp.from(ahora)).param("cita", cita.id())
+            """).param("ahora", java.sql.Timestamp.from(ahora)).param("cita", cita.id()).param("semestre", cita.semestre())
             .param("periodo", cita.periodo()).param("abierta", estado.equals("ABIERTA")).query(Fila.class).list();
         Map<Long, List<Sesion>> horarios = new HashMap<>();
         db.sql("""
@@ -258,8 +264,9 @@ public class ReinscripcionService {
         db.sql("""
             SELECT b.id, b.clave, b.nombre, bg.grupo_id FROM reinscripcion.bloque b
             LEFT JOIN reinscripcion.bloque_grupo bg ON bg.bloque_id = b.id
-            WHERE b.periodo = :periodo ORDER BY b.clave, bg.grupo_id
-            """).param("periodo", cita.periodo()).query((rs, row) -> {
+            WHERE b.periodo = :periodo AND (:semestre = 0 OR b.semestre IS NULL OR b.semestre = :semestre)
+            ORDER BY b.clave, bg.grupo_id
+            """).param("periodo", cita.periodo()).param("semestre", cita.semestre()).query((rs, row) -> {
                 String clave = rs.getString("clave");
                 String nombre = rs.getString("nombre");
                 var bloque = bloques.computeIfAbsent(rs.getLong("id"),
@@ -269,7 +276,8 @@ public class ReinscripcionService {
                 return null;
             }).list();
         return new Carga(cita.inicio(), cita.fin(), cita.finalizadaEn(), ahora, estado,
-            creditos(cita.id()), cita.creditosMin(), cita.creditosMax(), grupos, List.copyOf(bloques.values()));
+            creditos(cita.id()), cita.creditosMin(), cita.creditosMax(), cita.semestre() == 0 ? null : cita.semestre(),
+            grupos, List.copyOf(bloques.values()));
     }
 
     private static ResponseStatusException conflicto(String mensaje) {
@@ -279,7 +287,7 @@ public class ReinscripcionService {
     private record Grupo(long id, long materiaId, int creditos) {}
 
     private record Cita(long id, String alumno, String periodo, Instant inicio,
-                        int creditosMin, int creditosMax, Instant finalizadaEn) {
+                        int creditosMin, int creditosMax, Instant finalizadaEn, int semestre) {
         Instant fin() {
             return inicio.plusSeconds(20 * 60);
         }
@@ -303,6 +311,6 @@ public class ReinscripcionService {
     public record BloqueOpcion(long id, String clave, String nombre, List<Long> grupos) {}
 
     public record Carga(Instant inicio, Instant fin, Instant finalizadaEn, Instant horaServidor,
-                        String estado, int creditos, int creditosMin, int creditosMax, List<Opcion> grupos,
+                        String estado, int creditos, int creditosMin, int creditosMax, Integer semestre, List<Opcion> grupos,
                         List<BloqueOpcion> bloques) {}
 }

@@ -9,6 +9,7 @@ El motor usa el reloj de PostgreSQL. La ventana abre a la hora de la cita y venc
 - Al agregar una materia se verifica el cupo, el máximo de créditos, que no esté seleccionada en otro grupo y que el historial permita cursarla. Al finalizar se exige el rango completo de créditos y se vuelve a verificar el historial. Si no existe registro en el historial, se considera primer intento.
 - `horario` guarda una sesión por día (1 = lunes ... 6 = sábado) para cada grupo, con hora de inicio, hora de fin y aula. La API devuelve el horario de cada grupo y rechaza agregar un grupo cuyo horario se cruce con otro ya seleccionado. Si tu base ya tenía el esquema anterior, aplica solo el `CREATE TABLE reinscripcion.horario` de `esquema.sql`.
 - La inscripción es **por bloques**. `bloque` y `bloque_grupo` definen paquetes de grupos (las materias del semestre) con horario ya armado. `POST /api/reinscripcion/{periodo}/bloques/{bloque}/inscribir` aplica a cada grupo del bloque las mismas reglas de agregar (ventana, cupo, cruce, créditos, historial) y finaliza la carga en una sola transacción: si un grupo falla, no se guarda nada. Si tu base ya tenía el esquema anterior, aplica los dos `CREATE TABLE` de `bloque` y `bloque_grupo` de `esquema.sql` y vuelve a cargar `demo.sql`.
+- `bloque.semestre` y `cita.semestre` ligan cada bloque a un semestre de la retícula. El alumno solo ve e inscribe los bloques de su semestre (si alguno de los dos es NULL, no se filtra). Si tu base ya tenía el esquema anterior, ejecuta `ALTER TABLE reinscripcion.cita ADD COLUMN semestre smallint CHECK (semestre BETWEEN 1 AND 12);` y lo mismo para `reinscripcion.bloque`, y vuelve a cargar `demo.sql`.
 - El alumno puede consultar su cita antes de que abra. La API devuelve la oferta editable únicamente durante la ventana.
 
 | Método | Ruta |
@@ -52,4 +53,4 @@ docker compose exec -T db sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v 
 docker compose up --build -d backend frontend
 ```
 
-Abre `http://localhost:5173/reinscripcion`. En el periodo `DEMO`, **Iniciar práctica** abre una ventana de 20 minutos para la cuenta ficticia. **Nueva práctica** elimina la selección ficticia anterior y vuelve a abrir la ventana. Los demás periodos requieren la identidad del usuario autenticado.
+Abre `http://localhost:5173/reinscripcion`. Hay un periodo de práctica por semestre: `DEMO6`, `DEMO7` y `DEMO8`, cada uno con tres bloques armados con las materias de ese semestre de la retícula de Sistemas. Escribe el periodo y pulsa **Consultar**. **Iniciar práctica** abre una ventana de 20 minutos para la cuenta ficticia. **Nueva práctica** elimina la selección ficticia anterior y vuelve a abrir la ventana. Los demás periodos requieren la identidad del usuario autenticado.

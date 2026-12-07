@@ -133,6 +133,25 @@ class ReinscripcionPostgresTests {
         assertEquals(List.of("B", "A"), List.of(carga.bloques().get(1).clave(), carga.bloques().get(0).clave()));
     }
 
+    @Test
+    void soloMuestraEInscribeBloquesDelSemestreDeLaCita() {
+        long redes = materia(3, "Redes");
+        long web = materia(3, "Web");
+        long sexto = bloque("6A", grupo(redes, "6A", 5));
+        long octavo = bloque("8A", grupo(web, "8A", 5));
+        db.sql("UPDATE reinscripcion.bloque SET semestre = CASE id WHEN :sexto THEN 6 ELSE 8 END WHERE id IN (:sexto, :octavo)")
+            .param("sexto", sexto).param("octavo", octavo).update();
+        String alumno = cita("semestre", -60);
+        db.sql("UPDATE reinscripcion.cita SET semestre = 8, creditos_min = 3, creditos_max = 3 WHERE alumno = :alumno").param("alumno", alumno).update();
+
+        var carga = motor.consultar(alumno, periodo);
+        assertEquals(8, carga.semestre());
+        assertEquals(List.of("8A"), carga.bloques().stream().map(ReinscripcionService.BloqueOpcion::clave).toList());
+        assertEquals(List.of("Web"), carga.grupos().stream().map(ReinscripcionService.Opcion::materia).toList());
+        assertEquals(HttpStatus.NOT_FOUND, fallo(() -> motor.inscribirBloque(alumno, periodo, sexto)));
+        assertEquals(3, motor.inscribirBloque(alumno, periodo, octavo).creditos());
+    }
+
     private long bloque(String clave, long... grupos) {
         long id = db.sql("INSERT INTO reinscripcion.bloque (periodo, clave) VALUES (:periodo, :clave) RETURNING id")
             .param("periodo", periodo).param("clave", clave).query(Long.class).single();
