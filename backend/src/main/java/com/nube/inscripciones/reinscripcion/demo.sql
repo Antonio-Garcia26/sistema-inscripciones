@@ -45,7 +45,7 @@ INSERT INTO demo_reticula VALUES
     (8, 6, 'TED-2302', 'Tópicos de Desarrollo de Sistemas', 5);
 
 -- Bloques de cada periodo: turno, hora de entrada, edificio y cupo.
--- El bloque B de cada semestre tiene pocos lugares y el C de 7° está lleno.
+-- El bloque B de cada semestre tiene pocos lugares.
 CREATE TEMP TABLE demo_turno (letra text, nombre text, entrada int, edificio text, cupo int);
 INSERT INTO demo_turno VALUES
     ('A', 'Matutino', 7, 'D', 30),
@@ -61,8 +61,7 @@ FROM (SELECT DISTINCT semestre FROM demo_reticula) r CROSS JOIN demo_turno t;
 
 -- 3. Un grupo de cada materia por bloque (el grupo se llama como el bloque, p. ej. 7A).
 INSERT INTO reinscripcion.grupo (periodo, materia_id, clave, cupo)
-SELECT 'DEMO' || r.semestre, m.id, r.semestre || t.letra,
-       CASE WHEN r.semestre = 7 AND t.letra = 'C' THEN 0 ELSE t.cupo END
+SELECT 'DEMO' || r.semestre, m.id, r.semestre || t.letra, t.cupo
 FROM demo_reticula r
 JOIN LATERAL (SELECT max(id) AS id FROM reinscripcion.materia WHERE nombre = r.nombre) m ON true
 CROSS JOIN demo_turno t;
