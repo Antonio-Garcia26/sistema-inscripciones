@@ -40,9 +40,9 @@ public class AuthController {
         String username = request.getUsuario().trim().toLowerCase();
 
         try {
-            Authentication auth = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(username, request.getPassword())
-            );
+            authenticationManager.authenticate(
+        new UsernamePasswordAuthenticationToken(username, request.getPassword())
+);
 
             // Con la autenticación exitosa, cargamos el usuario para armar la respuesta
             Usuario usuario = usuarioRepository.findByUsername(username).orElseThrow();
