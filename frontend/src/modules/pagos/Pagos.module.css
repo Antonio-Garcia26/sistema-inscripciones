@@ -378,3 +378,37 @@
   .noImprimir { display: none !important; }
   .tarjeta { box-shadow: none; }
 }
+
+/* ---- Validación de ventanilla y bandeja de correcciones (v2) ---- */
+.validacion {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+.validacion ul { margin: 6px 0 0; padding-left: 18px; }
+.datosCompactos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+.datosCompactos dt { font-weight: 600; }
+.datosCompactos dd { margin: 0; }
+.sugerencias {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sugerencias li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sugerencias li span:first-child { min-width: 3ch; font-weight: 700; }

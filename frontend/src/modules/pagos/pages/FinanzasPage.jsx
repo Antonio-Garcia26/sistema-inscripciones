@@ -4,10 +4,12 @@ import ResumenPanel from "../components/ResumenPanel";
 import ConciliacionPanel from "../components/ConciliacionPanel";
 import ReferenciasPanel from "../components/ReferenciasPanel";
 import AdeudosPanel from "../components/AdeudosPanel";
+import CorreccionesPanel from "../components/CorreccionesPanel";
 import s from "../Pagos.module.css";
 
 const PESTANAS = [
   { id: "conciliacion", texto: "Conciliación", Panel: ConciliacionPanel },
+  { id: "correcciones", texto: "Correcciones", Panel: CorreccionesPanel },
   { id: "referencias", texto: "Referencias", Panel: ReferenciasPanel },
   { id: "adeudos", texto: "Adeudos", Panel: AdeudosPanel },
 ];

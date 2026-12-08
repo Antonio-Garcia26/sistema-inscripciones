@@ -28,6 +28,15 @@ class CsvBancoParserTest {
         assertEquals(new BigDecimal("2850.50"), r.get(2).monto());
         assertEquals(LocalDateTime.of(2026, 12, 2, 10, 15), r.get(2).fechaPago());
         assertNull(r.get(0).error());
+        assertNull(r.get(0).folioBancario());
+    }
+
+    @Test
+    void leeElFolioBancarioOpcional() {
+        List<CsvBancoParser.Renglon> r = CsvBancoParser.leer(
+            "referencia,monto,fecha,folio\n123,10,2026-12-02, BBVA-0001 \n123,10,2026-12-02,");
+        assertEquals("BBVA-0001", r.get(0).folioBancario());
+        assertNull(r.get(1).folioBancario());
     }
 
     @Test

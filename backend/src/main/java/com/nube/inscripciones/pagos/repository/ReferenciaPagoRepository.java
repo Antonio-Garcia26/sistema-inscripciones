@@ -20,6 +20,21 @@ public interface ReferenciaPagoRepository extends JpaRepository<ReferenciaPago, 
     @Query("select r from ReferenciaPago r join fetch r.adeudo where r.idReferencia = :id")
     Optional<ReferenciaPago> findConAdeudo(@Param("id") Integer id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from ReferenciaPago r join fetch r.adeudo where r.idReferencia = :id")
+    Optional<ReferenciaPago> findConAdeudoParaActualizar(@Param("id") Integer id);
+
+    Optional<ReferenciaPago> findByLineaCaptura(String lineaCaptura);
+
+    /** Referencias que todavía podrían recibir un pago (para sugerir correcciones). */
+    @Query("""
+        select r from ReferenciaPago r join fetch r.adeudo
+        where r.estatus in (com.nube.inscripciones.pagos.entity.EstatusReferencia.PENDIENTE,
+                            com.nube.inscripciones.pagos.entity.EstatusReferencia.VENCIDO)
+          and r.monto = :monto
+        """)
+    List<ReferenciaPago> findCandidatasPorMonto(@Param("monto") BigDecimal monto);
+
     Optional<ReferenciaPago> findByAdeudoIdAdeudoAndEstatus(Integer idAdeudo, EstatusReferencia estatus);
 
     long countByAdeudoIdAdeudo(Integer idAdeudo);

@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { ESTATUS_REFERENCIA, RESULTADO_CONCILIACION } from "../services/formato";
+import { ESTATUS_REFERENCIA, ESTATUS_REVISION, RESULTADO_CONCILIACION } from "../services/formato";
 import s from "../Pagos.module.css";
 
 const TONO = {
@@ -13,12 +13,17 @@ const TONO = {
   REFERENCIA_VENCIDA: "error",
   REFERENCIA_CANCELADA: "error",
   FORMATO_INVALIDO: "error",
+  CORREGIDO: "ok",
+  DESCARTADO: "neutro",
 };
 
-/** Etiqueta de color. Con {@code resultado} muestra el texto de conciliación en lugar del de la referencia. */
-export function Estatus({ valor, resultado = false }) {
-  const texto = (resultado ? RESULTADO_CONCILIACION[valor] : ESTATUS_REFERENCIA[valor]) ?? valor;
-  return <span className={`${s.badge} ${s[TONO[valor] ?? "neutro"]}`}>{texto}</span>;
+const TEXTOS = { referencia: ESTATUS_REFERENCIA, resultado: RESULTADO_CONCILIACION, revision: ESTATUS_REVISION };
+
+/** Etiqueta de color. {@code tipo}: referencia (por defecto), resultado de conciliación o revisión. */
+export function Estatus({ valor, tipo = "referencia" }) {
+  const texto = TEXTOS[tipo][valor] ?? valor;
+  const tono = tipo === "revision" && valor === "PENDIENTE" ? "aviso" : TONO[valor];
+  return <span className={`${s.badge} ${s[tono ?? "neutro"]}`}>{texto}</span>;
 }
 
 export function Mensaje({ tipo = "error", children }) {

@@ -47,4 +47,29 @@ public class MovimientoBancario {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_referencia")
     private ReferenciaPago referencia;
+
+    /** Folio u operación que asigna el banco; sirve para rastrear y detectar el mismo movimiento cargado dos veces. */
+    @Column(name = "folio_bancario", length = 40)
+    private String folioBancario;
+
+    /** Datos leídos de la línea de captura aunque no se haya podido conciliar (rastreo). */
+    @Column(name = "numero_control_detectado", length = 10)
+    private String numeroControlDetectado;
+
+    @Column(name = "id_adeudo_detectado")
+    private Integer idAdeudoDetectado;
+
+    /** Null si se concilió; PENDIENTE, CORREGIDO o DESCARTADO si requirió revisión de Finanzas. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "revision", length = 12)
+    private EstatusRevision revision;
+
+    @Column(name = "motivo_revision", length = 200)
+    private String motivoRevision;
+
+    @Column(name = "revisado_por", length = 60)
+    private String revisadoPor;
+
+    @Column(name = "fecha_revision")
+    private LocalDateTime fechaRevision;
 }

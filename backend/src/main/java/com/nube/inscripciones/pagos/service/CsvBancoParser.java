@@ -12,9 +12,11 @@ import java.util.List;
  * Lee el archivo del banco simulado. Formato esperado (encabezado opcional):
  *
  * <pre>
- * referencia,monto,fecha
- * 00222801020000001019,2850.00,2026-12-02 10:15
+ * referencia,monto,fecha,folio
+ * 00222801020000001010359304,2850.00,2026-12-02 10:15,BBVA-000123
  * </pre>
+ *
+ * La columna {@code folio} (folio u operación que asigna el banco) es opcional, igual que la fecha.
  *
  * Acepta coma o punto y coma como separador, campos entre comillas, montos con "$" y
  * fechas {@code yyyy-MM-dd[ HH:mm[:ss]]}, {@code yyyy-MM-ddTHH:mm[:ss]} o {@code dd/MM/yyyy[ HH:mm]}.
@@ -36,7 +38,8 @@ public final class CsvBancoParser {
     );
 
     /** Un renglón leído; {@code error} no es nulo cuando el renglón no se pudo interpretar. */
-    public record Renglon(int numero, String lineaCaptura, BigDecimal monto, LocalDateTime fechaPago, String error) {}
+    public record Renglon(int numero, String lineaCaptura, BigDecimal monto, LocalDateTime fechaPago,
+                          String folioBancario, String error) {}
 
     private CsvBancoParser() {
     }
@@ -75,21 +78,31 @@ public final class CsvBancoParser {
 
     private static Renglon interpretar(int numero, List<String> campos) {
         String linea = LineaCaptura.normalizar(campos.isEmpty() ? "" : campos.get(0));
+        String folio = campos.size() > 3 ? folio(campos.get(3)) : null;
         if (campos.size() < 2) {
-            return new Renglon(numero, linea, null, null, "Se esperaban las columnas referencia, monto y fecha.");
+            return new Renglon(numero, linea, null, null, folio, "Se esperaban las columnas referencia, monto y fecha.");
         }
         BigDecimal monto = monto(campos.get(1));
         if (monto == null) {
-            return new Renglon(numero, linea, null, null, "Monto inválido: " + campos.get(1));
+            return new Renglon(numero, linea, null, null, folio, "Monto inválido: " + campos.get(1));
         }
         LocalDateTime fecha = null;
         if (campos.size() > 2 && !campos.get(2).isBlank()) {
             fecha = fecha(campos.get(2).trim());
             if (fecha == null) {
-                return new Renglon(numero, linea, monto, null, "Fecha inválida: " + campos.get(2));
+                return new Renglon(numero, linea, monto, null, folio, "Fecha inválida: " + campos.get(2));
             }
         }
-        return new Renglon(numero, linea, monto, fecha, null);
+        return new Renglon(numero, linea, monto, fecha, folio, null);
+    }
+
+    /** Folio del banco: se conserva tal cual (sin espacios a los lados), máximo 40 caracteres. */
+    public static String folio(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String limpio = texto.trim();
+        return limpio.length() > 40 ? limpio.substring(0, 40) : limpio;
     }
 
     static BigDecimal monto(String texto) {
