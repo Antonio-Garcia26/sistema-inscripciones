@@ -35,7 +35,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
-        // Normalizar según el spec
+        // Normalizar el username: quitar espacios y pasar a minúsculas
         String username = request.getUsuario().trim().toLowerCase();
 
         try {
@@ -58,7 +58,7 @@ public class AuthController {
 
             UsuarioDTO usuarioDTO = new UsuarioDTO(
                     usuario.getUsername(),
-                    usuario.getRol(),       // sin prefijo ROLE_, según el spec
+                    usuario.getRol(),       // sin prefijo ROLE
                     nombre,
                     usuario.getNumeroControl()
             );

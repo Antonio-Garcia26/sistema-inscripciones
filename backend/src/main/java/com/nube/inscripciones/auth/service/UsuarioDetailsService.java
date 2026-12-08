@@ -22,7 +22,7 @@ public class UsuarioDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        // El spec pide normalizar con trim().toLowerCase() antes de buscar
+        // Normalizar con trim().toLowerCase() antes de buscar
         String usernameLimpio = username.trim().toLowerCase();
 
         Usuario usuario = usuarioRepository.findByUsername(usernameLimpio)
