@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -69,6 +70,14 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/api/auth/login", "/api/auth/captcha").permitAll()
+                 // Solo FINANZAS puede acceder a conciliacion y adeudos
+                .requestMatchers("/api/pagos/conciliacion/**").hasRole("FINANZAS")
+                .requestMatchers("/api/pagos/adeudos/**").hasRole("FINANZAS")
+                .requestMatchers("/api/pagos/resumen").hasRole("FINANZAS")
+                // Académico: asignación y reprogramación solo COORDINADOR / ADMIN
+                .requestMatchers(HttpMethod.POST, "/api/academico/citas/asignar").hasAnyRole("COORDINADOR", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/academico/citas/*/reprogramar").hasAnyRole("COORDINADOR", "ADMIN")
+                .requestMatchers("/api/academico/**").authenticated()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
