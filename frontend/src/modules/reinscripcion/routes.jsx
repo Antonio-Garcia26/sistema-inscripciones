@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { apiFetch } from "../../api/client";
+import { apiFetch, printPdf } from "../../api/client";
 import "./reinscripcion.css";
 
 /* Periodos de práctica que trae demo.sql: uno por semestre (DEMO6, DEMO7 y DEMO8). */
@@ -506,7 +506,7 @@ function PanelReinscripcion({ carga, pendiente, onEntrar, onActualizar }) {
         <Accion {...principal} disabled={principal.disabled || pendiente} />
         <div className="ri-acciones-sec">
           <Accion icono="imprimir" titulo="Imprimir carga" texto="Tu carga y horario en papel."
-            disabled={carga.estado !== "FINALIZADA"} onClick={() => window.print()} />
+            disabled={carga.estado !== "FINALIZADA"} onClick={() => printPdf("/notificaciones/estudiante/horario.pdf")} />
           <Accion icono="actualizar" titulo="Actualizar horario" texto="Consulta de nuevo tu estado con el servidor."
             disabled={pendiente} onClick={onActualizar} />
         </div>

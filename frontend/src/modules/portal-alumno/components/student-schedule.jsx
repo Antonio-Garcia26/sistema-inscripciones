@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, Download, FileText, MapPin, Printer, Search, Trash2 } from 'lucide-react'
-import { apiRequest, downloadPdf } from '../../../api/client.js'
+import { apiRequest, downloadPdf, printPdf } from '../../../api/client.js'
 import { getStudentDataError } from './student-data.js'
 import { wouldExceedCreditLimit } from './schedule-utils.js'
 
@@ -301,9 +301,17 @@ export default function StudentSchedule() {
       const nc = studentProfile?.numeroControl || 'alumno'
       await downloadPdf('/notificaciones/estudiante/horario.pdf', `horario-${nc}.pdf`)
     } catch {
-      window.print()
+      alert('No se pudo generar el horario PDF oficial.')
     } finally {
       setDescargando(false)
+    }
+  }
+
+  async function handleImprimirHorario() {
+    try {
+      await printPdf('/notificaciones/estudiante/horario.pdf')
+    } catch {
+      await handleDescargarPdf()
     }
   }
 
@@ -341,7 +349,7 @@ export default function StudentSchedule() {
               <Download size={15} /> {descargando ? 'Generando PDF…' : 'Descargar Horario (PDF)'}
             </button>
             <button
-              onClick={handleDescargarPdf}
+              onClick={handleImprimirHorario}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
             >
               <Printer size={15} /> Imprimir

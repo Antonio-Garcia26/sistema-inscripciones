@@ -56,5 +56,40 @@ export async function downloadPdf(endpoint, defaultFilename = "documento.pdf") {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  window.URL.revokeObjectURL(url);
+  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+}
+
+export async function printPdf(endpoint) {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error(`Error al obtener PDF para imprimir (${response.status})`);
+  }
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+
+  // Crear un iframe invisible para imprimir directamente el documento PDF oficial generado
+  let iframe = document.getElementById("pdf-print-iframe");
+  if (!iframe) {
+    iframe = document.createElement("iframe");
+    iframe.id = "pdf-print-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+  }
+  iframe.src = url;
+  iframe.onload = () => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } catch {
+      window.open(url, "_blank");
+    }
+  };
 }
