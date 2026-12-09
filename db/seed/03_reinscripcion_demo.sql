@@ -551,3 +551,81 @@ ON CONFLICT (id_periodo, numero_control) DO UPDATE
 SET fecha_hora_inicio = EXCLUDED.fecha_hora_inicio,
     fecha_hora_fin    = EXCLUDED.fecha_hora_fin,
     estatus           = EXCLUDED.estatus;
+
+-- 12. GENERACIÓN AUTOMÁTICA DE 240 ALUMNOS (5 ALUMNOS POR SLOT EN CALENDARIO DE 2 DÍAS: 07:00 A 15:00 H)
+DO $$
+DECLARE
+    v_nombres text[] := ARRAY['Santiago','Mateo','Sebastián','Leonardo','Matías','Emiliano','Diego','Daniel','Alexander','Sofía','Valentina','Isabella','Camila','Valeria','Mariana','Gabriela','Sara','Daniela'];
+    v_apellidos text[] := ARRAY['Hernández','García','Martínez','López','González','Pérez','Rodríguez','Sánchez','Ramírez','Cruz','Flores','Gómez','Morales','Vázquez','Reyes','Jiménez','Torres','Díaz'];
+    v_carreras int[] := ARRAY[1, 2, 3, 4, 5, 6];
+    i int;
+    v_nc text;
+    v_dia int;
+    v_slot int;
+    v_sem int;
+    v_carrera int;
+    v_nombre text;
+    v_paterno text;
+    v_materno text;
+    v_prom numeric(5,2);
+    v_inicio timestamptz;
+    v_base_dia timestamptz;
+BEGIN
+    FOR i IN 1..240 LOOP
+        v_nc := '2228' || (1000 + i)::text;
+        -- Día 0 = Hoy, Día 1 = Mañana (120 alumnos por día)
+        v_dia := (i - 1) / 120;
+        -- Slot de 20 minutos (0 a 23 dentro del día, entre 07:00 y 15:00)
+        v_slot := ((i - 1) % 120) / 5;
+        -- Semestre rotado del 1 al 9
+        v_sem := ((i - 1) % 9) + 1;
+        -- Carrera rotada entre las 6
+        v_carrera := v_carreras[((i - 1) % 6) + 1];
+        -- Promedio descendente por mérito (de 99.80 a 70.00)
+        v_prom := round((99.80 - ((i - 1)::numeric * 0.124))::numeric, 2);
+
+        v_nombre := v_nombres[((i * 3) % array_length(v_nombres, 1)) + 1];
+        v_paterno := v_apellidos[((i * 5) % array_length(v_apellidos, 1)) + 1];
+        v_materno := v_apellidos[((i * 7) % array_length(v_apellidos, 1)) + 1];
+
+        -- Hora de inicio del slot: fecha base de hoy/mañana a las 07:00 + (v_slot * 20 min)
+        v_base_dia := date_trunc('day', clock_timestamp()) + (v_dia || ' days')::interval + interval '7 hours';
+        v_inicio := v_base_dia + (v_slot * 20 || ' minutes')::interval;
+
+        -- Insertar en alumnos
+        INSERT INTO alumnos (
+            numero_control, id_carrera, nombre, apellido_paterno, apellido_materno,
+            correo_institucional, semestre_actual, promedio_general, promedio_periodo_anterior,
+            creditos_acumulados, materias_reprobadas_pendientes, en_curso_especial, estatus_academico
+        ) VALUES (
+            v_nc, v_carrera, v_nombre, v_paterno, v_materno,
+            'l' || v_nc || '@toluca.tecnm.mx', v_sem, v_prom, v_prom,
+            (v_sem - 1) * 28, 0, false, 'VIGENTE'
+        ) ON CONFLICT (numero_control) DO UPDATE
+        SET id_carrera = EXCLUDED.id_carrera,
+            semestre_actual = EXCLUDED.semestre_actual,
+            promedio_general = EXCLUDED.promedio_general;
+
+        -- Insertar usuario con contraseña Demo1234! (usando el hash de 22280101)
+        INSERT INTO usuarios (username, password_hash, rol, numero_control, nombre_completo, activo)
+        VALUES (
+            v_nc,
+            '$2a$10$VZUqvc.X.Dzba2izVrpeOOSuxFr1zioe395mlmxKbjE/xHpYmRF96',
+            'ALUMNO',
+            v_nc,
+            v_nombre || ' ' || v_paterno || ' ' || v_materno,
+            true
+        ) ON CONFLICT (username) DO NOTHING;
+
+        -- Insertar cita oficial de reinscripcion
+        INSERT INTO reinscripcion.cita (alumno, periodo, inicio, creditos_min, creditos_max, semestre, finalizada_en)
+        VALUES (
+            v_nc, 'DEMO7', v_inicio, 20, 36, v_sem, NULL
+        ) ON CONFLICT (alumno, periodo) DO UPDATE
+        SET inicio = EXCLUDED.inicio,
+            semestre = EXCLUDED.semestre,
+            creditos_min = EXCLUDED.creditos_min,
+            creditos_max = EXCLUDED.creditos_max;
+
+    END LOOP;
+END $$;

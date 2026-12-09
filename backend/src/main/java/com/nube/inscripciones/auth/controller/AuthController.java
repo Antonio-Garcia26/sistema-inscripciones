@@ -8,6 +8,7 @@ import com.nube.inscripciones.auth.repository.UsuarioRepository;
 import com.nube.inscripciones.auth.service.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -15,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -24,13 +26,36 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final UsuarioRepository usuarioRepository;
+    private final JdbcClient db;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtService jwtService,
-                          UsuarioRepository usuarioRepository) {
+                          UsuarioRepository usuarioRepository,
+                          JdbcClient db) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.usuarioRepository = usuarioRepository;
+        this.db = db;
+    }
+
+    @GetMapping("/demo-slots")
+    public List<Map<String, Object>> obtenerSlotsDemo() {
+        return db.sql("""
+                SELECT
+                    CASE WHEN c.inicio::date = (SELECT min(inicio::date) FROM reinscripcion.cita WHERE alumno ~ '^22281')
+                         THEN 1 ELSE 2 END AS dia,
+                    to_char(c.inicio, 'HH24:MI') AS hora,
+                    a.numero_control AS nc,
+                    a.nombre || ' ' || a.apellido_paterno AS nombre,
+                    car.siglas AS carrera,
+                    a.semestre_actual AS sem,
+                    a.promedio_general AS prom
+                FROM reinscripcion.cita c
+                JOIN alumnos a ON a.numero_control = c.alumno
+                JOIN carreras car ON car.id_carrera = a.id_carrera
+                WHERE c.alumno ~ '^22281'
+                ORDER BY dia, c.inicio, a.promedio_general DESC, a.numero_control
+                """).query().listOfRows();
     }
 
     @PostMapping("/login")

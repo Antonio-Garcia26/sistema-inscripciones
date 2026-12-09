@@ -235,8 +235,26 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [tab, setTab] = useState("alumnos");
+  const [tab, setTab] = useState("alumnos"); // 'alumnos' | 'calendario' | 'personal'
+  const [diaCalendario, setDiaCalendario] = useState(1); // 1 = Hoy, 2 = Mañana
+  const [horaFiltro, setHoraFiltro] = useState("07:00");
+  const [slots240, setSlots240] = useState([]);
   const [seleccionado, setSeleccionado] = useState(null);
+
+  useEffect(() => {
+    fetch("/api/auth/demo-slots")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setSlots240(data))
+      .catch(() => {});
+  }, []);
+
+  const horasUnicas = Array.from(
+    new Set(slots240.filter((s) => s.dia === diaCalendario).map((s) => s.hora))
+  ).sort();
+
+  const alumnosFiltradosSlot = slots240.filter(
+    (s) => s.dia === diaCalendario && (!horaFiltro || s.hora === horaFiltro)
+  );
 
   if (!loading && user) {
     return <Navigate to={homeForRole(user.rol)} replace />;
@@ -357,7 +375,14 @@ export default function LoginPage() {
                 className={`login-dir-tab ${tab === "alumnos" ? "active" : ""}`}
                 onClick={() => setTab("alumnos")}
               >
-                Alumnos por Cita ({DIRECTORIO_ALUMNOS.length})
+                Casos de Evaluación ({DIRECTORIO_ALUMNOS.length})
+              </button>
+              <button
+                type="button"
+                className={`login-dir-tab ${tab === "calendario" ? "active" : ""}`}
+                onClick={() => setTab("calendario")}
+              >
+                Calendario 2 Días (240 Alumnos)
               </button>
               <button
                 type="button"
@@ -369,6 +394,92 @@ export default function LoginPage() {
             </div>
 
             <div className="login-accounts-list">
+              {tab === "calendario" && (
+                <div style={{ padding: "8px 0" }}>
+                  <div style={{ display: "flex", gap: "8px", marginBottom: "10px" }}>
+                    <button
+                      type="button"
+                      style={{
+                        flex: 1,
+                        padding: "6px 10px",
+                        fontSize: "0.75rem",
+                        fontWeight: "bold",
+                        borderRadius: "6px",
+                        border: "1px solid #cbd5e1",
+                        background: diaCalendario === 1 ? "#003b71" : "#f1f5f9",
+                        color: diaCalendario === 1 ? "#ffffff" : "#334155",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => setDiaCalendario(1)}
+                    >
+                      Día 1: Hoy (07:00 - 15:00)
+                    </button>
+                    <button
+                      type="button"
+                      style={{
+                        flex: 1,
+                        padding: "6px 10px",
+                        fontSize: "0.75rem",
+                        fontWeight: "bold",
+                        borderRadius: "6px",
+                        border: "1px solid #cbd5e1",
+                        background: diaCalendario === 2 ? "#003b71" : "#f1f5f9",
+                        color: diaCalendario === 2 ? "#ffffff" : "#334155",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => setDiaCalendario(2)}
+                    >
+                      Día 2: Mañana (07:00 - 15:00)
+                    </button>
+                  </div>
+
+                  <div style={{ marginBottom: "10px" }}>
+                    <label style={{ display: "block", fontSize: "0.7rem", fontWeight: "bold", color: "#475569", marginBottom: "4px" }}>
+                      Selecciona un slot horario de 20 minutos (5 alumnos por slot):
+                    </label>
+                    <select
+                      value={horaFiltro}
+                      onChange={(e) => setHoraFiltro(e.target.value)}
+                      style={{ width: "100%", padding: "6px 8px", fontSize: "0.8rem", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+                    >
+                      {horasUnicas.map((h) => (
+                        <option key={h} value={h}>
+                          Slot {h} h — {diaCalendario === 1 ? "Hoy" : "Mañana"} (5 alumnos)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div style={{ display: "grid", gap: "6px" }}>
+                    {alumnosFiltradosSlot.map((item) => {
+                      const isSel = seleccionado === item.nc;
+                      return (
+                        <article
+                          key={item.nc}
+                          className={`login-account-card ${isSel ? "selected" : ""}`}
+                          onClick={() => {
+                            setUsuario(item.nc);
+                            setPassword("Demo1234!");
+                            setSeleccionado(item.nc);
+                            setError("");
+                          }}
+                          style={{ padding: "8px 12px" }}
+                        >
+                          <div className="login-acc-header">
+                            <strong className="login-acc-name">
+                              {item.nc} · {item.nombre}
+                            </strong>
+                            <span className="login-acc-badge badge-active">{item.hora} h</span>
+                          </div>
+                          <div className="login-acc-sub">
+                            {item.carrera} · Semestre {item.sem}° · Promedio: <strong>{item.prom}</strong>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {tab === "alumnos" &&
                 DIRECTORIO_ALUMNOS.map((item) => {
                   const isSel = seleccionado === item.nc;

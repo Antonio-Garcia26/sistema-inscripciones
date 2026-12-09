@@ -63,7 +63,7 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health", "/api/auth/login", "/api/auth/captcha", "/error").permitAll()
+                .requestMatchers("/actuator/health", "/api/auth/login", "/api/auth/captcha", "/api/auth/demo-slots", "/error").permitAll()
 
                 // Pagos: ventanilla y conciliacion para finanzas; el resto exige sesion.
                 .requestMatchers("/api/pagos/resumen", "/api/pagos/conciliacion/**",
