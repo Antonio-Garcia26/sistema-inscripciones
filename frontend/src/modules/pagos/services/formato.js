@@ -15,7 +15,7 @@ export function fecha(valor, conHora = true) {
     .format(local);
 }
 
-/** 00222801020000001015 -> 0022 2801 0200 0000 1015 */
+/** 00222801010000004020726796 -> 0022 2801 0100 0000 4020 7267 96 */
 export function lineaCaptura(valor) {
   return (valor ?? "").replace(/(\d{4})(?=\d)/g, "$1 ");
 }
@@ -37,4 +37,10 @@ export const RESULTADO_CONCILIACION = {
   REFERENCIA_VENCIDA: "Pagada vencida",
   REFERENCIA_CANCELADA: "Referencia cancelada",
   FORMATO_INVALIDO: "Formato inválido",
+};
+
+export const ESTATUS_REVISION = {
+  PENDIENTE: "Por revisar",
+  CORREGIDO: "Corregido",
+  DESCARTADO: "Descartado",
 };

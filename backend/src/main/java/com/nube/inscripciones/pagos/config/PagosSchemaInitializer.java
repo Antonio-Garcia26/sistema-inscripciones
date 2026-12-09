@@ -31,7 +31,7 @@ public class PagosSchemaInitializer implements InitializingBean {
             id_referencia      SERIAL PRIMARY KEY,
             id_adeudo          INTEGER NOT NULL REFERENCES public.adeudos(id_adeudo),
             numero_control     VARCHAR(10) NOT NULL REFERENCES public.alumnos(numero_control),
-            linea_captura      VARCHAR(20) NOT NULL UNIQUE,
+            linea_captura      VARCHAR(26) NOT NULL UNIQUE,
             monto              NUMERIC(10,2) NOT NULL,
             estatus            VARCHAR(15) NOT NULL DEFAULT 'PENDIENTE',
             fecha_emision      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -40,7 +40,6 @@ public class PagosSchemaInitializer implements InitializingBean {
             fecha_conciliacion TIMESTAMP,
             folio_recibo       VARCHAR(20) UNIQUE,
             motivo_cancelacion VARCHAR(200),
-            CONSTRAINT chk_ref_linea_captura CHECK (linea_captura ~ '^[0-9]{20}$'),
             CONSTRAINT chk_ref_monto CHECK (monto > 0),
             CONSTRAINT chk_ref_estatus CHECK (estatus IN ('PENDIENTE', 'CONCILIADO', 'VENCIDO', 'CANCELADO')),
             CONSTRAINT chk_ref_vencimiento CHECK (fecha_vencimiento > fecha_emision),
@@ -81,6 +80,13 @@ public class PagosSchemaInitializer implements InitializingBean {
             resultado      VARCHAR(20) NOT NULL,
             detalle        VARCHAR(200),
             id_referencia  INTEGER REFERENCES pagos.referencia_pago(id_referencia),
+            folio_bancario           VARCHAR(40),
+            numero_control_detectado VARCHAR(10),
+            id_adeudo_detectado      INTEGER,
+            revision                 VARCHAR(12),
+            motivo_revision          VARCHAR(200),
+            revisado_por             VARCHAR(60),
+            fecha_revision           TIMESTAMP,
             CONSTRAINT chk_mov_resultado CHECK (resultado IN (
                 'CONCILIADO', 'MONTO_DIFERENTE', 'SIN_REFERENCIA', 'DUPLICADO',
                 'REFERENCIA_VENCIDA', 'REFERENCIA_CANCELADA', 'FORMATO_INVALIDO'
@@ -88,6 +94,35 @@ public class PagosSchemaInitializer implements InitializingBean {
         );
 
         CREATE INDEX IF NOT EXISTS idx_mov_lote ON pagos.movimiento_bancario(id_lote, renglon);
+
+        -- ---------------------------------------------------------------- v2 (revisión 1 del proyecto)
+        -- Línea de captura de 26 dígitos: Módulo 97 con fecha límite e importe condensados.
+        ALTER TABLE pagos.referencia_pago ALTER COLUMN linea_captura TYPE VARCHAR(26);
+        ALTER TABLE pagos.referencia_pago DROP CONSTRAINT IF EXISTS chk_ref_linea_captura;
+        UPDATE pagos.referencia_pago
+           SET estatus = 'CANCELADO',
+               motivo_cancelacion = 'Formato de referencia anterior (20 dígitos). Genera una nueva.'
+         WHERE estatus = 'PENDIENTE' AND length(linea_captura) <> 26;
+        ALTER TABLE pagos.referencia_pago
+            ADD CONSTRAINT chk_ref_linea_captura CHECK (linea_captura ~ '^[0-9]{26}$') NOT VALID;
+
+        -- Folio del banco, rastreo de pagos mal capturados y bandeja de correcciones.
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS folio_bancario VARCHAR(40);
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS numero_control_detectado VARCHAR(10);
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS id_adeudo_detectado INTEGER;
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS revision VARCHAR(12);
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS motivo_revision VARCHAR(200);
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS revisado_por VARCHAR(60);
+        ALTER TABLE pagos.movimiento_bancario ADD COLUMN IF NOT EXISTS fecha_revision TIMESTAMP;
+        ALTER TABLE pagos.movimiento_bancario DROP CONSTRAINT IF EXISTS chk_mov_revision;
+        ALTER TABLE pagos.movimiento_bancario ADD CONSTRAINT chk_mov_revision
+            CHECK (revision IS NULL OR revision IN ('PENDIENTE', 'CORREGIDO', 'DESCARTADO'));
+        UPDATE pagos.movimiento_bancario SET revision = 'PENDIENTE'
+         WHERE resultado <> 'CONCILIADO' AND revision IS NULL;
+        CREATE INDEX IF NOT EXISTS idx_mov_folio_bancario
+            ON pagos.movimiento_bancario(folio_bancario) WHERE folio_bancario IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_mov_revision_pendiente
+            ON pagos.movimiento_bancario(id_movimiento) WHERE revision = 'PENDIENTE';
         """;
 
     private final DataSource dataSource;

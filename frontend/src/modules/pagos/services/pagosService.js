@@ -58,7 +58,14 @@ export const pagosApi = {
   conciliarCsv: (nombreArchivo, contenido, usuario) =>
     pagos("/conciliacion/csv", { method: "POST", body: { nombreArchivo, contenido, usuario } }),
   pagoManual: (datos) => pagos("/conciliacion/manual", { method: "POST", body: datos }),
+  validarLinea: (datos) => pagos("/conciliacion/validar", { method: "POST", body: datos }),
   lotes: () => pagos("/conciliacion/lotes"),
+  pendientesRevision: () => pagos("/conciliacion/revision"),
+  sugerencias: (idMovimiento) => pagos(`/conciliacion/movimientos/${idMovimiento}/sugerencias`),
+  corregirMovimiento: (idMovimiento, idReferencia, motivo, usuario) =>
+    pagos(`/conciliacion/movimientos/${idMovimiento}/corregir`, { method: "POST", body: { idReferencia, motivo, usuario } }),
+  descartarMovimiento: (idMovimiento, motivo, usuario) =>
+    pagos(`/conciliacion/movimientos/${idMovimiento}/descartar`, { method: "POST", body: { motivo, usuario } }),
   lote: (idLote) => pagos(`/conciliacion/lotes/${idLote}`),
 
   resumen: () => pagos("/resumen"),

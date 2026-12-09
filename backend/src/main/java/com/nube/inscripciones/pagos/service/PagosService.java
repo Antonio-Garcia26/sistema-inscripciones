@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -162,14 +164,16 @@ public class PagosService {
         if (consecutivo > LineaCaptura.MAX_CONSECUTIVO) {
             throw PagosException.conflicto("Se alcanzó el máximo de referencias para este adeudo. Contacta a Finanzas.");
         }
+        // Como en los convenios bancarios, la referencia vale hasta el final del día límite.
+        LocalDate fechaLimite = ahora.toLocalDate().plusDays(vigenciaDias);
         ReferenciaPago nueva = referenciaRepository.save(ReferenciaPago.builder()
             .adeudo(adeudo)
             .numeroControl(nc)
-            .lineaCaptura(LineaCaptura.generar(nc, adeudo.getIdAdeudo(), consecutivo))
+            .lineaCaptura(LineaCaptura.generar(nc, adeudo.getIdAdeudo(), consecutivo, fechaLimite, adeudo.getMonto()))
             .monto(adeudo.getMonto())
             .estatus(EstatusReferencia.PENDIENTE)
             .fechaEmision(ahora)
-            .fechaVencimiento(ahora.plusDays(vigenciaDias))
+            .fechaVencimiento(fechaLimite.atTime(LocalTime.MAX).withNano(0))
             .build());
         return PagosMapper.referencia(nueva);
     }

@@ -73,15 +73,24 @@ final class PagosMapper {
     static MovimientoDTO movimiento(MovimientoBancario m) {
         ReferenciaPago r = m.getReferencia();
         return new MovimientoDTO(
+            m.getIdMovimiento(),
+            m.getLote() == null ? null : m.getLote().getIdLote(),
             m.getRenglon(),
             m.getLineaCaptura(),
             m.getMonto(),
             m.getFechaPago(),
+            m.getFolioBancario(),
             m.getResultado().name(),
             m.getDetalle(),
             r == null ? null : r.getIdReferencia(),
             r == null ? null : r.getNumeroControl(),
-            r == null ? null : r.getFolioRecibo()
+            r == null ? null : r.getFolioRecibo(),
+            m.getNumeroControlDetectado(),
+            m.getIdAdeudoDetectado(),
+            m.getRevision() == null ? null : m.getRevision().name(),
+            m.getMotivoRevision(),
+            m.getRevisadoPor(),
+            m.getFechaRevision()
         );
     }
 

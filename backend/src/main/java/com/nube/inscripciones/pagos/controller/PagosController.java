@@ -106,6 +106,40 @@ public class PagosController {
         return conciliacionService.obtenerLote(idLote);
     }
 
+    /** Validación "de ventanilla" de una línea de captura, sin registrar nada. */
+    @PostMapping("/conciliacion/validar")
+    public ValidacionLineaDTO validarLinea(@RequestBody ValidarLineaRequest request) {
+        return conciliacionService.validar(request);
+    }
+
+    // ------------------------------------------------------------------ correcciones de captura
+
+    @GetMapping("/conciliacion/revision")
+    public List<MovimientoDTO> pendientesDeRevision() {
+        return conciliacionService.pendientesDeRevision();
+    }
+
+    @GetMapping("/conciliacion/movimientos/{idMovimiento}/sugerencias")
+    public List<SugerenciaDTO> sugerencias(@PathVariable Integer idMovimiento) {
+        return conciliacionService.sugerencias(idMovimiento);
+    }
+
+    @PostMapping("/conciliacion/movimientos/{idMovimiento}/corregir")
+    public MovimientoDTO corregirMovimiento(
+        @PathVariable Integer idMovimiento,
+        @RequestBody CorregirMovimientoRequest request
+    ) {
+        return conciliacionService.corregir(idMovimiento, request);
+    }
+
+    @PostMapping("/conciliacion/movimientos/{idMovimiento}/descartar")
+    public MovimientoDTO descartarMovimiento(
+        @PathVariable Integer idMovimiento,
+        @RequestBody DescartarMovimientoRequest request
+    ) {
+        return conciliacionService.descartar(idMovimiento, request);
+    }
+
     // ------------------------------------------------------------------ resumen
 
     @GetMapping("/resumen")
