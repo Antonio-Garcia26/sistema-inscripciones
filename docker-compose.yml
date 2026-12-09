@@ -12,9 +12,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
-      - ./db/seed/01_seed_datos.sql:/docker-entrypoint-initdb.d/90_seed_datos.sql:ro
-      - ./db/seed/02_usuarios_demo.sql:/docker-entrypoint-initdb.d/91_usuarios_demo.sql:ro
-      - ./db/seed/03_reinscripcion_demo.sql:/docker-entrypoint-initdb.d/92_reinscripcion_demo.sql:ro
+      - ./db/seed:/seed:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s

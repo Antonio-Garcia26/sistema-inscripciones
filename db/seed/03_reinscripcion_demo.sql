@@ -87,9 +87,9 @@ CROSS JOIN generate_series(1, 5) AS d(dia)
 WHERE r.creditos >= 5 OR d.dia <> (r.orden - 1) % 5 + 1;
 
 -- 5. Una cita de la cuenta de demostración en cada periodo, con los créditos de su semestre
---    (la ventana queda cerrada hasta "Iniciar práctica").
+--    (la ventana queda abierta 20 minutos desde el arranque; "Iniciar práctica" la reabre).
 INSERT INTO reinscripcion.cita (alumno, periodo, inicio, creditos_min, creditos_max, semestre)
-SELECT 'alumno-demostracion', 'DEMO' || semestre, clock_timestamp() - interval '20 minutes',
+SELECT 'alumno-demostracion', 'DEMO' || semestre, clock_timestamp(),
        sum(creditos), sum(creditos), semestre
 FROM demo_reticula GROUP BY semestre
 ON CONFLICT (alumno, periodo) DO UPDATE
