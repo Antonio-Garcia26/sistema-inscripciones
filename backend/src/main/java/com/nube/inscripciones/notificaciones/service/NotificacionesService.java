@@ -766,7 +766,9 @@ public class NotificacionesService {
         db.update("""
                 INSERT INTO comprobantes (folio, tipo, numero_control, referencia_origen)
                 VALUES (?, 'HORARIO', ?, ?)
-                """, folio("HOR"), control, "HORARIO:PORTAL");
+                ON CONFLICT (tipo, referencia_origen) DO UPDATE
+                SET emitido = CURRENT_TIMESTAMP
+                """, folio("HOR"), control, "HORARIO:" + control);
         return db.queryForObject(
                 "SELECT id_comprobante FROM comprobantes WHERE numero_control = ? AND tipo = 'HORARIO' ORDER BY emitido DESC LIMIT 1",
                 Long.class, control);
