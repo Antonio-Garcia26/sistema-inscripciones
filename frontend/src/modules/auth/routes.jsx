@@ -1,3 +1,6 @@
-﻿export const authRoutes = [
-  { path: "/login", element: <div>Modulo Login (Equipo 1)</div> },
-];
+import StudentPortal from '../portal-alumno/components/student-portal.jsx'
+
+export default function AuthRoutes() {
+  return <StudentPortal showDashboard={false} />
+}
+
