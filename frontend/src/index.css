@@ -405,3 +405,46 @@ textarea {
     max-width: 9rem;
   }
 }
+
+/* Reglas de impresión para el portal del alumno */
+@media print {
+  @page {
+    size: landscape;
+    margin: 1cm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Ocultar barra superior, navegación, botones, alertas y elementos no relevantes */
+  header,
+  nav,
+  aside,
+  button,
+  .app-topbar,
+  .print\:hidden,
+  [role="banner"],
+  [role="navigation"] {
+    display: none !important;
+  }
+
+  /* Mostrar exclusivamente la tabla y el título de horarios */
+  main,
+  section {
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

@@ -311,9 +311,9 @@ export default function StudentSchedule() {
   if (!loadingHorario && horarioOficial?.reinscrito && horarioOficial?.sesiones?.length > 0) {
     return (
       <section aria-labelledby="schedule-official-title" className="space-y-6">
-        <header className="flex flex-col justify-between gap-4 rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 p-6 shadow-sm sm:flex-row sm:items-center">
+        <header className="flex flex-col justify-between gap-4 rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 p-6 shadow-sm print:border-none print:bg-transparent print:p-0 sm:flex-row sm:items-center">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 print:hidden">
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
                 <CheckCircle2 size={13} /> Reinscripción Oficial Completa
               </span>
@@ -321,18 +321,18 @@ export default function StudentSchedule() {
                 {periodName}
               </span>
             </div>
-            <h1 id="schedule-official-title" className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Mi Horario de Clases
+            <h1 id="schedule-official-title" className="mt-2 text-2xl font-bold tracking-tight text-slate-900 print:text-xl sm:text-3xl">
+              Horario Oficial de Clases · ITT Toluca
             </h1>
-            <p className="mt-1 text-sm font-medium text-slate-700">
-              {studentProfile?.carrera || 'Ingeniería'} · Semestre {studentProfile?.semestreActual || 7} · {horarioOficial.bloqueNombre || horarioOficial.bloqueClave}
+            <p className="mt-1 text-sm font-medium text-slate-700 print:text-xs">
+              {studentProfile?.nombre ? `${studentProfile.nombre} (${studentProfile?.numeroControl || ''}) · ` : ''}{studentProfile?.carrera || 'Ingeniería'} · Semestre {studentProfile?.semestreActual || 7} · {horarioOficial.bloqueNombre || horarioOficial.bloqueClave}
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 print:hidden">
               Carga oficial confirmada: <strong>{horarioOficial.totalCreditos} créditos</strong> distribuidos en {horarioOficial.materias?.length || 0} materias.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
             <button
               onClick={handleDescargarPdf}
               disabled={descargando}
@@ -341,7 +341,7 @@ export default function StudentSchedule() {
               <Download size={15} /> {descargando ? 'Generando PDF…' : 'Descargar Horario (PDF)'}
             </button>
             <button
-              onClick={() => window.print()}
+              onClick={handleDescargarPdf}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
             >
               <Printer size={15} /> Imprimir

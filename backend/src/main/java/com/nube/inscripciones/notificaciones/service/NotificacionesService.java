@@ -350,7 +350,6 @@ public class NotificacionesService {
 
         String carrera = studentInfo.get("siglas_carrera") + " - " + studentInfo.get("nombre_carrera");
         String semestre = studentInfo.get("semestre_actual") + "º Semestre";
-        String folio = c != null && c.get("folio") != null ? String.valueOf(c.get("folio")) : "HOR-" + control + "-2026B";
 
         var bloqueInfo = db.queryForList("""
                 SELECT b.clave, b.nombre
@@ -375,7 +374,10 @@ public class NotificacionesService {
 
         var sesiones = db.queryForList("""
                 SELECT m.nombre AS materia, g.clave AS grupo,
-                       h.dia, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio,
+                       h.dia,
+                       extract(hour from h.hora_inicio)::int AS h_ini,
+                       extract(hour from h.hora_fin)::int AS h_fin,
+                       to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio,
                        to_char(h.hora_fin, 'HH24:MI') AS hora_fin, h.aula
                   FROM reinscripcion.cita ci
                   JOIN reinscripcion.seleccion s ON s.cita_id = ci.id
@@ -388,152 +390,180 @@ public class NotificacionesService {
 
         int totalCreditos = materias.stream().mapToInt(m -> ((Number) m.get("creditos")).intValue()).sum();
 
+        // Encontrar rango horario (por ej. 7 a 15 h o 13 a 20 h)
+        int minHour = 7;
+        int maxHour = 15;
+        for (var ses : sesiones) {
+            int ini = ((Number) ses.get("h_ini")).intValue();
+            int fin = ((Number) ses.get("h_fin")).intValue();
+            if (ini < minHour) minHour = ini;
+            if (fin > maxHour) maxHour = fin;
+        }
+
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            PDPage page = new PDPage();
+            // Usamos página horizontal (Landscape) A4 o Carta para una cuadrícula perfecta y limpia
+            PDPage page = new PDPage(new org.apache.pdfbox.pdmodel.common.PDRectangle(792, 612)); // Carta Horizontal: 792 x 612 pt
             doc.addPage(page);
 
             try (PDPageContentStream s = new PDPageContentStream(doc, page)) {
                 PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
                 PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-                PDType1Font italic = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
 
-                // --- 1. BANNER INSTITUCIONAL SUPERIOR ---
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f); // #1B396A Azul Marino TecNM
-                s.addRect(36, 720, 540, 52);
+                // --- 1. ENCABEZADO SIMPLE Y PROFESIONAL ---
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f); // Azul Marino ITT
+                s.addRect(40, 560, 712, 32);
                 s.fill();
 
-                s.setNonStrokingColor(0.851f, 0.647f, 0.125f); // #D9A520 Dorado TecNM
-                s.addRect(36, 716, 540, 4);
-                s.fill();
-
-                // Textos del encabezado
                 s.setNonStrokingColor(1.0f, 1.0f, 1.0f);
-                text(s, bold, 13, 48, 752, "TECNOLÓGICO NACIONAL DE MÉXICO · INSTITUTO TECNOLÓGICO DE TOLUCA");
-                text(s, regular, 10, 48, 738, "División de Estudios Profesionales · Periodo Escolar 2026-2");
-                text(s, bold, 9, 440, 726, "FOLIO: " + folio);
+                text(s, bold, 12, 52, 574, "INSTITUTO TECNOLÓGICO DE TOLUCA · HORARIO OFICIAL DE CLASES");
+                text(s, regular, 10, 560, 574, "Periodo Escolar 2026-2");
 
-                // --- 2. TÍTULO DEL DOCUMENTO ---
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                text(s, bold, 14, 36, 694, "HORARIO OFICIAL DE CLASES Y ASIGNACIÓN ACADÉMICA");
-
-                // --- 3. RECUADRO FICHA DEL ESTUDIANTE ---
-                s.setNonStrokingColor(0.96f, 0.97f, 0.98f); // Fondo gris suave
-                s.setStrokingColor(0.80f, 0.83f, 0.88f);
+                // --- 2. BARRA DE DATOS RESUMIDOS DEL ESTUDIANTE (UNA SOLA LÍNEA LIMPIA) ---
+                s.setNonStrokingColor(0.96f, 0.97f, 0.98f);
+                s.setStrokingColor(0.82f, 0.85f, 0.90f);
                 s.setLineWidth(1.0f);
-                s.addRect(36, 620, 540, 64);
+                s.addRect(40, 528, 712, 24);
                 s.fillAndStroke();
 
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                text(s, bold, 9, 48, 668, "ESTUDIANTE:");
-                text(s, regular, 9, 120, 668, nombre);
+                s.setNonStrokingColor(0.15f, 0.15f, 0.15f);
+                text(s, bold, 8.5f, 48, 536, "Alumno:");
+                text(s, regular, 8.5f, 90, 536, nombre + " (" + control + ")");
 
-                text(s, bold, 9, 360, 668, "NO. CONTROL:");
-                text(s, bold, 10, 440, 668, control);
+                text(s, bold, 8.5f, 310, 536, "Carrera:");
+                text(s, regular, 8.5f, 355, 536, carrera + " (" + semestre + ")");
 
-                text(s, bold, 9, 48, 650, "CARRERA:");
-                text(s, regular, 9, 120, 650, carrera);
+                text(s, bold, 8.5f, 565, 536, "Bloque:");
+                text(s, regular, 8.5f, 608, 536, bloque + " · " + totalCreditos + " cr");
 
-                text(s, bold, 9, 360, 650, "SEMESTRE:");
-                text(s, regular, 9, 440, 650, semestre);
+                // --- 3. MATRIZ DE HORARIO SEMANAL (TABLA TIPO CUADRÍCULA) ---
+                float gridLeft = 40;
+                float gridTop = 512;
+                float gridWidth = 712;
+                float timeColWidth = 62;
+                float dayColWidth = (gridWidth - timeColWidth) / 5.0f; // 130 pt por día (Lunes a Viernes)
 
-                text(s, bold, 9, 48, 632, "BLOQUE:");
-                text(s, regular, 9, 120, 632, bloque);
+                int totalHours = Math.max(1, maxHour - minHour);
+                float rowHeight = Math.min(42f, 430f / (totalHours + 1));
+                float headerHeight = 22f;
 
-                text(s, bold, 9, 360, 632, "CRÉDITOS:");
-                text(s, bold, 9, 440, 632, totalCreditos + " Créditos Totales");
-
-                // --- 4. TABLA DE MATERIAS INSCRITAS ---
-                float tableY = 595;
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                text(s, bold, 11, 36, tableY, "Materias Confirmadas del Semestre");
-
-                tableY -= 16;
-                // Header tabla
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                s.addRect(36, tableY - 4, 540, 16);
+                // Cabecera de la tabla de horarios
+                s.setNonStrokingColor(0.18f, 0.28f, 0.44f);
+                s.addRect(gridLeft, gridTop - headerHeight, gridWidth, headerHeight);
                 s.fill();
 
                 s.setNonStrokingColor(1.0f, 1.0f, 1.0f);
-                text(s, bold, 8, 42, tableY, "ASIGNATURA");
-                text(s, bold, 8, 380, tableY, "GRUPO");
-                text(s, bold, 8, 440, tableY, "CRÉDITOS");
-                text(s, bold, 8, 500, tableY, "ESTADO");
+                text(s, bold, 9, gridLeft + 14, gridTop - 15, "HORA");
 
-                tableY -= 15;
-                boolean zebra = false;
-                for (var m : materias) {
-                    if (zebra) {
-                        s.setNonStrokingColor(0.95f, 0.96f, 0.98f);
-                        s.addRect(36, tableY - 3, 540, 14);
-                        s.fill();
-                    }
-                    zebra = !zebra;
-
-                    s.setNonStrokingColor(0.15f, 0.15f, 0.15f);
-                    text(s, regular, 8, 42, tableY, String.valueOf(m.get("materia")));
-                    text(s, regular, 8, 385, tableY, String.valueOf(m.get("grupo")));
-                    text(s, regular, 8, 455, tableY, String.valueOf(m.get("creditos")));
-                    s.setNonStrokingColor(0.08f, 0.45f, 0.20f); // Verde
-                    text(s, bold, 8, 500, tableY, "CONFIRMADA");
-                    tableY -= 14;
+                String[] diasHeader = { "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES" };
+                for (int i = 0; i < 5; i++) {
+                    float dayX = gridLeft + timeColWidth + (i * dayColWidth);
+                    text(s, bold, 9, dayX + (dayColWidth / 2) - 22, gridTop - 15, diasHeader[i]);
                 }
 
-                // --- 5. MATRIZ DE HORARIO SEMANAL ---
-                tableY -= 12;
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                text(s, bold, 11, 36, tableY, "Distribución Semanal de Sesiones y Aulas");
-
-                tableY -= 16;
-                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                s.addRect(36, tableY - 4, 540, 16);
-                s.fill();
-
-                s.setNonStrokingColor(1.0f, 1.0f, 1.0f);
-                text(s, bold, 8, 42, tableY, "DÍA");
-                text(s, bold, 8, 110, tableY, "HORARIO");
-                text(s, bold, 8, 200, tableY, "ASIGNATURA");
-                text(s, bold, 8, 450, tableY, "GRUPO");
-                text(s, bold, 8, 510, tableY, "AULA");
-
-                String[] dias = { "", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO" };
-                tableY -= 14;
-                zebra = false;
-                for (var ses : sesiones) {
-                    if (tableY < 95) break; // Límite de página
+                // Cuadrícula de horas de fondo
+                float currentY = gridTop - headerHeight;
+                for (int h = minHour; h < maxHour; h++) {
+                    currentY -= rowHeight;
+                    boolean zebra = ((h - minHour) % 2 == 1);
                     if (zebra) {
-                        s.setNonStrokingColor(0.96f, 0.97f, 0.98f);
-                        s.addRect(36, tableY - 3, 540, 13);
+                        s.setNonStrokingColor(0.975f, 0.98f, 0.99f);
+                        s.addRect(gridLeft, currentY, gridWidth, rowHeight);
                         s.fill();
                     }
-                    zebra = !zebra;
 
-                    int d = ((Number) ses.get("dia")).intValue();
-                    String diaNom = d >= 1 && d <= 6 ? dias[d] : "Día " + d;
-                    String horarioRango = ses.get("hora_inicio") + " - " + ses.get("hora_fin") + " h";
+                    // Línea horizontal
+                    s.setStrokingColor(0.85f, 0.88f, 0.92f);
+                    s.setLineWidth(0.5f);
+                    s.moveTo(gridLeft, currentY);
+                    s.lineTo(gridLeft + gridWidth, currentY);
+                    s.stroke();
 
-                    s.setNonStrokingColor(0.15f, 0.15f, 0.15f);
-                    text(s, bold, 7.5f, 42, tableY, diaNom);
-                    text(s, regular, 7.5f, 110, tableY, horarioRango);
-                    text(s, regular, 7.5f, 200, tableY, String.valueOf(ses.get("materia")));
-                    text(s, regular, 7.5f, 455, tableY, String.valueOf(ses.get("grupo")));
-                    s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
-                    text(s, bold, 7.5f, 515, tableY, String.valueOf(ses.get("aula")));
-
-                    tableY -= 13;
+                    // Etiqueta de la hora
+                    s.setNonStrokingColor(0.35f, 0.40f, 0.48f);
+                    String horaLabel = String.format("%02d:00-%02d:00", h, h + 1);
+                    text(s, bold, 7.5f, gridLeft + 5, currentY + (rowHeight / 2) - 3, horaLabel);
                 }
 
-                // --- 6. PIE DE PÁGINA Y SELLO INSTITUCIONAL ---
-                s.setStrokingColor(0.851f, 0.647f, 0.125f); // Dorado
-                s.setLineWidth(1.5f);
-                s.moveTo(36, 80);
-                s.lineTo(576, 80);
+                // Líneas divisorias verticales
+                s.setStrokingColor(0.85f, 0.88f, 0.92f);
+                s.setLineWidth(0.5f);
+                // Columna hora
+                s.moveTo(gridLeft + timeColWidth, gridTop - headerHeight);
+                s.lineTo(gridLeft + timeColWidth, currentY);
+                s.stroke();
+                // Columnas de días
+                for (int i = 1; i <= 5; i++) {
+                    float x = gridLeft + timeColWidth + (i * dayColWidth);
+                    s.moveTo(x, gridTop - headerHeight);
+                    s.lineTo(x, currentY);
+                    s.stroke();
+                }
+
+                // Borde exterior de la tabla
+                s.setStrokingColor(0.18f, 0.28f, 0.44f);
+                s.setLineWidth(1.0f);
+                s.addRect(gridLeft, currentY, gridWidth, (gridTop - currentY));
                 s.stroke();
 
-                s.setNonStrokingColor(0.4f, 0.4f, 0.4f);
-                text(s, bold, 7.5f, 36, 68, "SELLO DIGITAL TECNM / TOLUCA: " + Integer.toHexString((control + folio + totalCreditos).hashCode()).toUpperCase() + "-AUT-OFICIAL");
-                text(s, italic, 7.0f, 36, 56, "Este horario oficial tiene plena validez académica. Los cambios únicamente son autorizados por la División de Estudios Profesionales.");
-                text(s, regular, 7.0f, 36, 44, "Emisión: " + java.time.LocalDate.now() + " · Sistema de Reinscripciones por Bloques · ITT");
-                text(s, bold, 7.5f, 450, 44, "Página 1 de 1 · COPIA OFICIAL");
+                // Coloreado fijo y armonioso por materia
+                java.util.List<float[]> coloresPalette = java.util.List.of(
+                        new float[]{0.88f, 0.93f, 1.00f, 0.12f, 0.35f, 0.65f}, // Azul claro
+                        new float[]{0.90f, 0.96f, 0.90f, 0.15f, 0.48f, 0.20f}, // Verde menta
+                        new float[]{1.00f, 0.94f, 0.88f, 0.70f, 0.35f, 0.05f}, // Ámbar suave
+                        new float[]{0.95f, 0.91f, 0.98f, 0.45f, 0.18f, 0.62f}, // Púrpura pastel
+                        new float[]{1.00f, 0.91f, 0.91f, 0.68f, 0.15f, 0.18f}, // Rosa coral
+                        new float[]{0.90f, 0.95f, 0.96f, 0.10f, 0.45f, 0.50f}, // Turquesa
+                        new float[]{0.94f, 0.94f, 0.94f, 0.25f, 0.25f, 0.25f}  // Gris neutro
+                );
+                java.util.Map<String, float[]> colorPorMateria = new java.util.HashMap<>();
+                int cIdx = 0;
+                for (var m : materias) {
+                    String matNom = String.valueOf(m.get("materia"));
+                    colorPorMateria.put(matNom, coloresPalette.get(cIdx % coloresPalette.size()));
+                    cIdx++;
+                }
+
+                // Dibujar cada clase dentro de la celda de la tabla
+                for (var ses : sesiones) {
+                    int dia = ((Number) ses.get("dia")).intValue();
+                    if (dia < 1 || dia > 5) continue; // Solo lunes a viernes
+
+                    int ini = ((Number) ses.get("h_ini")).intValue();
+                    int fin = ((Number) ses.get("h_fin")).intValue();
+                    int duracion = Math.max(1, fin - ini);
+
+                    float x = gridLeft + timeColWidth + ((dia - 1) * dayColWidth) + 2;
+                    float blockWidth = dayColWidth - 4;
+                    float yTop = gridTop - headerHeight - ((ini - minHour) * rowHeight);
+                    float blockHeight = (duracion * rowHeight) - 3;
+                    float y = yTop - blockHeight;
+
+                    String materiaNom = String.valueOf(ses.get("materia"));
+                    String aula = String.valueOf(ses.get("aula"));
+                    String grupo = String.valueOf(ses.get("grupo"));
+
+                    float[] cTheme = colorPorMateria.getOrDefault(materiaNom, coloresPalette.getFirst());
+
+                    // Fondo de la materia
+                    s.setNonStrokingColor(cTheme[0], cTheme[1], cTheme[2]);
+                    s.setStrokingColor(cTheme[3], cTheme[4], cTheme[5]);
+                    s.setLineWidth(0.8f);
+                    s.addRect(x, y, blockWidth, blockHeight);
+                    s.fillAndStroke();
+
+                    // Texto de la materia
+                    s.setNonStrokingColor(0.10f, 0.10f, 0.10f);
+                    String matCorta = materiaNom.length() > 22 ? materiaNom.substring(0, 20) + "…" : materiaNom;
+                    text(s, bold, 7.8f, x + 4, y + blockHeight - 11, matCorta);
+
+                    s.setNonStrokingColor(cTheme[3], cTheme[4], cTheme[5]);
+                    text(s, bold, 7.0f, x + 4, y + 4, "Aula: " + aula + " · Gpo: " + grupo);
+                }
+
+                // --- 4. PIE DE PÁGINA LIMPIO (UNA SOLA LÍNEA) ---
+                s.setNonStrokingColor(0.50f, 0.55f, 0.60f);
+                text(s, regular, 7.5f, 40, currentY - 14, "Comprobante emitido automáticamente por el Sistema de Reinscripciones · Tecnológico Nacional de México (Toluca)");
+                text(s, bold, 7.5f, 650, currentY - 14, "Copia Oficial Estudiantil");
             }
 
             doc.save(out);
