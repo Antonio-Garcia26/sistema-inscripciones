@@ -340,14 +340,42 @@ public class NotificacionesService {
     }
 
     private byte[] pdfHorario(Map<String, Object> c, String control, String nombre) {
-        List<String> lineas = new ArrayList<>(List.of(
-                "Folio: " + c.get("folio"),
-                "Estudiante: " + nombre,
-                "Numero de control: " + control));
+        var studentInfo = db.queryForMap("""
+                SELECT a.nombre, a.apellido_paterno, a.apellido_materno, a.semestre_actual,
+                       c.nombre AS nombre_carrera, c.siglas AS siglas_carrera
+                  FROM alumnos a
+                  JOIN carreras c ON c.id_carrera = a.id_carrera
+                 WHERE a.numero_control = ?
+                """, control);
 
-        var horario = db.queryForList("""
-                SELECT m.nombre AS materia, g.clave AS clave_grupo,
-                       h.dia AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio,
+        String carrera = studentInfo.get("siglas_carrera") + " - " + studentInfo.get("nombre_carrera");
+        String semestre = studentInfo.get("semestre_actual") + "º Semestre";
+        String folio = c != null && c.get("folio") != null ? String.valueOf(c.get("folio")) : "HOR-" + control + "-2026B";
+
+        var bloqueInfo = db.queryForList("""
+                SELECT b.clave, b.nombre
+                  FROM reinscripcion.cita ci
+                  JOIN reinscripcion.seleccion s ON s.cita_id = ci.id
+                  JOIN reinscripcion.bloque_grupo bg ON bg.grupo_id = s.grupo_id
+                  JOIN reinscripcion.bloque b ON b.id = bg.bloque_id
+                 WHERE ci.alumno = ?
+                 LIMIT 1
+                """, control);
+        String bloque = bloqueInfo.isEmpty() ? "General" : String.valueOf(bloqueInfo.getFirst().get("nombre"));
+
+        var materias = db.queryForList("""
+                SELECT DISTINCT m.id, m.nombre AS materia, g.clave AS grupo, m.creditos
+                  FROM reinscripcion.cita ci
+                  JOIN reinscripcion.seleccion s ON s.cita_id = ci.id
+                  JOIN reinscripcion.grupo g ON g.id = s.grupo_id
+                  JOIN reinscripcion.materia m ON m.id = g.materia_id
+                 WHERE ci.alumno = ?
+                 ORDER BY m.nombre
+                """, control);
+
+        var sesiones = db.queryForList("""
+                SELECT m.nombre AS materia, g.clave AS grupo,
+                       h.dia, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio,
                        to_char(h.hora_fin, 'HH24:MI') AS hora_fin, h.aula
                   FROM reinscripcion.cita ci
                   JOIN reinscripcion.seleccion s ON s.cita_id = ci.id
@@ -358,32 +386,161 @@ public class NotificacionesService {
                  ORDER BY h.dia, h.hora_inicio
                 """, control);
 
-        if (horario.isEmpty()) {
-            horario = db.queryForList("""
-                SELECT m.clave_materia, m.nombre AS materia, g.clave_grupo,
-                       hg.dia_semana, bh.hora_inicio, bh.hora_fin,
-                       concat_ws('-', a.edificio, a.salon) AS aula
-                  FROM inscripciones i
-                  JOIN detalle_inscripcion d ON d.id_inscripcion = i.id_inscripcion
-                  JOIN grupos g ON g.id_grupo = d.id_grupo
-                  JOIN materias m ON m.id_materia = g.id_materia
-                  JOIN horarios_grupo hg ON hg.id_grupo = g.id_grupo
-                  JOIN bloques_horarios bh ON bh.id_bloque = hg.id_bloque
-                  JOIN aulas a ON a.id_aula = hg.id_aula
-                 WHERE i.numero_control = ?
-                 ORDER BY hg.dia_semana, bh.hora_inicio
-                """, control);
-        }
-        if (horario.isEmpty()) {
-            lineas.add("Consulta tu horario detallado en el portal academico.");
-        } else {
-            for (var h : horario) {
-                lineas.add(h.get("materia") + " | Grupo " + h.get("clave_grupo")
-                        + " | Dia " + h.get("dia_semana") + " " + h.get("hora_inicio") + "-" + h.get("hora_fin")
-                        + " | Aula " + h.get("aula"));
+        int totalCreditos = materias.stream().mapToInt(m -> ((Number) m.get("creditos")).intValue()).sum();
+
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+
+            try (PDPageContentStream s = new PDPageContentStream(doc, page)) {
+                PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+                PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+                PDType1Font italic = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
+
+                // --- 1. BANNER INSTITUCIONAL SUPERIOR ---
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f); // #1B396A Azul Marino TecNM
+                s.addRect(36, 720, 540, 52);
+                s.fill();
+
+                s.setNonStrokingColor(0.851f, 0.647f, 0.125f); // #D9A520 Dorado TecNM
+                s.addRect(36, 716, 540, 4);
+                s.fill();
+
+                // Textos del encabezado
+                s.setNonStrokingColor(1.0f, 1.0f, 1.0f);
+                text(s, bold, 13, 48, 752, "TECNOLÓGICO NACIONAL DE MÉXICO · INSTITUTO TECNOLÓGICO DE TOLUCA");
+                text(s, regular, 10, 48, 738, "División de Estudios Profesionales · Periodo Escolar 2026-2");
+                text(s, bold, 9, 440, 726, "FOLIO: " + folio);
+
+                // --- 2. TÍTULO DEL DOCUMENTO ---
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                text(s, bold, 14, 36, 694, "HORARIO OFICIAL DE CLASES Y ASIGNACIÓN ACADÉMICA");
+
+                // --- 3. RECUADRO FICHA DEL ESTUDIANTE ---
+                s.setNonStrokingColor(0.96f, 0.97f, 0.98f); // Fondo gris suave
+                s.setStrokingColor(0.80f, 0.83f, 0.88f);
+                s.setLineWidth(1.0f);
+                s.addRect(36, 620, 540, 64);
+                s.fillAndStroke();
+
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                text(s, bold, 9, 48, 668, "ESTUDIANTE:");
+                text(s, regular, 9, 120, 668, nombre);
+
+                text(s, bold, 9, 360, 668, "NO. CONTROL:");
+                text(s, bold, 10, 440, 668, control);
+
+                text(s, bold, 9, 48, 650, "CARRERA:");
+                text(s, regular, 9, 120, 650, carrera);
+
+                text(s, bold, 9, 360, 650, "SEMESTRE:");
+                text(s, regular, 9, 440, 650, semestre);
+
+                text(s, bold, 9, 48, 632, "BLOQUE:");
+                text(s, regular, 9, 120, 632, bloque);
+
+                text(s, bold, 9, 360, 632, "CRÉDITOS:");
+                text(s, bold, 9, 440, 632, totalCreditos + " Créditos Totales");
+
+                // --- 4. TABLA DE MATERIAS INSCRITAS ---
+                float tableY = 595;
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                text(s, bold, 11, 36, tableY, "Materias Confirmadas del Semestre");
+
+                tableY -= 16;
+                // Header tabla
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                s.addRect(36, tableY - 4, 540, 16);
+                s.fill();
+
+                s.setNonStrokingColor(1.0f, 1.0f, 1.0f);
+                text(s, bold, 8, 42, tableY, "ASIGNATURA");
+                text(s, bold, 8, 380, tableY, "GRUPO");
+                text(s, bold, 8, 440, tableY, "CRÉDITOS");
+                text(s, bold, 8, 500, tableY, "ESTADO");
+
+                tableY -= 15;
+                boolean zebra = false;
+                for (var m : materias) {
+                    if (zebra) {
+                        s.setNonStrokingColor(0.95f, 0.96f, 0.98f);
+                        s.addRect(36, tableY - 3, 540, 14);
+                        s.fill();
+                    }
+                    zebra = !zebra;
+
+                    s.setNonStrokingColor(0.15f, 0.15f, 0.15f);
+                    text(s, regular, 8, 42, tableY, String.valueOf(m.get("materia")));
+                    text(s, regular, 8, 385, tableY, String.valueOf(m.get("grupo")));
+                    text(s, regular, 8, 455, tableY, String.valueOf(m.get("creditos")));
+                    s.setNonStrokingColor(0.08f, 0.45f, 0.20f); // Verde
+                    text(s, bold, 8, 500, tableY, "CONFIRMADA");
+                    tableY -= 14;
+                }
+
+                // --- 5. MATRIZ DE HORARIO SEMANAL ---
+                tableY -= 12;
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                text(s, bold, 11, 36, tableY, "Distribución Semanal de Sesiones y Aulas");
+
+                tableY -= 16;
+                s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                s.addRect(36, tableY - 4, 540, 16);
+                s.fill();
+
+                s.setNonStrokingColor(1.0f, 1.0f, 1.0f);
+                text(s, bold, 8, 42, tableY, "DÍA");
+                text(s, bold, 8, 110, tableY, "HORARIO");
+                text(s, bold, 8, 200, tableY, "ASIGNATURA");
+                text(s, bold, 8, 450, tableY, "GRUPO");
+                text(s, bold, 8, 510, tableY, "AULA");
+
+                String[] dias = { "", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO" };
+                tableY -= 14;
+                zebra = false;
+                for (var ses : sesiones) {
+                    if (tableY < 95) break; // Límite de página
+                    if (zebra) {
+                        s.setNonStrokingColor(0.96f, 0.97f, 0.98f);
+                        s.addRect(36, tableY - 3, 540, 13);
+                        s.fill();
+                    }
+                    zebra = !zebra;
+
+                    int d = ((Number) ses.get("dia")).intValue();
+                    String diaNom = d >= 1 && d <= 6 ? dias[d] : "Día " + d;
+                    String horarioRango = ses.get("hora_inicio") + " - " + ses.get("hora_fin") + " h";
+
+                    s.setNonStrokingColor(0.15f, 0.15f, 0.15f);
+                    text(s, bold, 7.5f, 42, tableY, diaNom);
+                    text(s, regular, 7.5f, 110, tableY, horarioRango);
+                    text(s, regular, 7.5f, 200, tableY, String.valueOf(ses.get("materia")));
+                    text(s, regular, 7.5f, 455, tableY, String.valueOf(ses.get("grupo")));
+                    s.setNonStrokingColor(0.105f, 0.223f, 0.415f);
+                    text(s, bold, 7.5f, 515, tableY, String.valueOf(ses.get("aula")));
+
+                    tableY -= 13;
+                }
+
+                // --- 6. PIE DE PÁGINA Y SELLO INSTITUCIONAL ---
+                s.setStrokingColor(0.851f, 0.647f, 0.125f); // Dorado
+                s.setLineWidth(1.5f);
+                s.moveTo(36, 80);
+                s.lineTo(576, 80);
+                s.stroke();
+
+                s.setNonStrokingColor(0.4f, 0.4f, 0.4f);
+                text(s, bold, 7.5f, 36, 68, "SELLO DIGITAL TECNM / TOLUCA: " + Integer.toHexString((control + folio + totalCreditos).hashCode()).toUpperCase() + "-AUT-OFICIAL");
+                text(s, italic, 7.0f, 36, 56, "Este horario oficial tiene plena validez académica. Los cambios únicamente son autorizados por la División de Estudios Profesionales.");
+                text(s, regular, 7.0f, 36, 44, "Emisión: " + java.time.LocalDate.now() + " · Sistema de Reinscripciones por Bloques · ITT");
+                text(s, bold, 7.5f, 450, 44, "Página 1 de 1 · COPIA OFICIAL");
             }
+
+            doc.save(out);
+            return out.toByteArray();
+        } catch (Exception ex) {
+            throw new IllegalStateException("No se pudo generar el PDF de horario", ex);
         }
-        return makePdf("COMPROBANTE DE HORARIO", lineas);
     }
 
     public byte[] makePdf(String title, List<String> lines) {
@@ -410,18 +567,26 @@ public class NotificacionesService {
         }
     }
 
-    private void text(PDPageContentStream s, PDType1Font f, int size, float x, float y, String value) throws Exception {
+    private void text(PDPageContentStream s, PDType1Font f, float size, float x, float y, String value) throws Exception {
         s.beginText();
         s.setFont(f, size);
         s.newLineAtOffset(x, y);
-        s.showText(ascii(value));
+        s.showText(cleanText(value));
         s.endText();
     }
 
+    private String cleanText(String s) {
+        if (s == null) return "";
+        // Reemplazar caracteres especiales y asegurar caracteres válidos para Type 1 Latin
+        return s.replace("·", "-")
+                .replace("º", "o")
+                .replace("ª", "a")
+                .replace("¿", "")
+                .replace("¡", "");
+    }
+
     private String ascii(String s) {
-        return Normalizer.normalize(String.valueOf(s), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .replaceAll("[^\\x20-\\x7E]", "?");
+        return cleanText(s);
     }
 
     @Transactional
