@@ -57,7 +57,7 @@ public class ReportesController {
                    CASE WHEN EXISTS (
                        SELECT 1 FROM adeudos ad
                         WHERE ad.numero_control = a.numero_control AND NOT ad.pagado AND ad.monto > 0
-                   ) THEN 'Adeudo' ELSE 'Conciliado' END AS estadoPago,
+                   ) THEN 'Adeudo' ELSE 'Conciliado' END AS "estadoPago",
                    to_char(COALESCE((
                        SELECT MAX(ad.fecha_registro) FROM adeudos ad
                         WHERE ad.numero_control = a.numero_control
