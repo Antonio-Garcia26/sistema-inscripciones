@@ -1,9 +1,9 @@
-export default function PagosRoutes() {
-  return (
-    <main className="min-h-screen bg-[#f5f8fc] p-8 text-slate-900">
-      <h1 className="text-2xl font-bold text-[#003b71]">Pagos</h1>
-      <p className="mt-2 text-sm text-slate-600">Módulo preparado para su integración con el backend.</p>
-    </main>
-  )
-}
+import MisAdeudosPage from "./pages/MisAdeudosPage";
+import FinanzasPage from "./pages/FinanzasPage";
+import ReciboPage from "./pages/ReciboPage";
 
+export const pagosRoutes = [
+  { path: "/pagos", element: <MisAdeudosPage /> },
+  { path: "/pagos/finanzas", element: <FinanzasPage /> },
+  { path: "/pagos/recibo/:idReferencia", element: <ReciboPage /> },
+];
