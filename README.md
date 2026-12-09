@@ -1,4 +1,28 @@
 # Sistema de Inscripciones y Reinscripciones
+## Instituto Tecnológico de Toluca · Tecnológico Nacional de México
+
+> 🚀 **¿Vas a presentar o probar el sistema?** Consulta la **[Guía Completa de Demostración (GUIA_DEMOSTRACION.md)](./GUIA_DEMOSTRACION.md)** con el paso a paso detallado, credenciales de prueba y aportaciones de los 8 equipos.
+
+### Inicio Rápido
+
+```bash
+# Iniciar todo el entorno con datos de prueba
+docker compose up --build -d
+
+# Acceder en el navegador:
+# Frontend:  http://localhost:5173
+# Health:    http://localhost:5173/actuator/health
+```
+
+| Rol | Usuario de Prueba | Contraseña | Destino Inicial |
+| :--- | :--- | :--- | :--- |
+| **Alumno (Regular)** | `22280101` | `Demo1234!` | Portal Alumno (`/alumno`), Reinscripción (`/reinscripcion`) |
+| **Alumno (Con Adeudo)** | `22280102` | `Demo1234!` | Mis Pagos (`/pagos`), Solicitudes (`/solicitudes`) |
+| **Coordinación** | `coordinacion@toluca.tecnm.mx` | `Demo1234!` | Bandeja de Casos (`/coordinacion`), Reportes (`/reportes`) |
+| **Finanzas** | `finanzas@toluca.tecnm.mx` | `Demo1234!` | Control Financiero (`/pagos/finanzas`), Reportes (`/reportes`) |
+| **Administrador** | `admin@toluca.tecnm.mx` | `Demo1234!` | Acceso Global (Coordinación, Pagos, Reportes, Notificaciones) |
+
+---
 
 Aplicación web modular para la gestión de inscripciones, reinscripciones, solicitudes, pagos, carga académica, reportes y notificaciones, diseñada para ejecutarse de forma consistente en contenedores y desplegarse en la nube con Kubernetes en Microsoft Azure.
 
