@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../../auth/AuthContext";
 import { pagosApi } from "../services/pagosService";
 import { fecha, lineaCaptura, moneda } from "../services/formato";
 import { Encabezado, Estatus, Mensaje } from "../components/Comunes";
@@ -21,9 +22,11 @@ function leerNumeroControlGuardado() {
  * (o llega como ?nc=22280102 desde otro módulo).
  */
 export default function MisAdeudosPage() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const ncUrl = params.get("nc") ?? "";
-  const [captura, setCaptura] = useState(ncUrl || leerNumeroControlGuardado());
+  const ncSesion = user?.numeroControl ?? "";
+  const [captura, setCaptura] = useState(ncUrl || ncSesion || leerNumeroControlGuardado());
   const [cuenta, setCuenta] = useState(null);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
@@ -54,6 +57,12 @@ export default function MisAdeudosPage() {
       vigente = false;
     };
   }, [ncUrl]);
+
+  useEffect(() => {
+    if (ncUrl || !ncSesion) return;
+    setCaptura(ncSesion);
+    cargar(ncSesion);
+  }, [ncUrl, ncSesion, cargar]);
 
   function consultar(evento) {
     evento.preventDefault();

@@ -1,3 +1,7 @@
-﻿export const portalAlumnoRoutes = [
-  { path: "/alumno", element: <div>Modulo Portal Alumno (Equipo 2)</div> },
+﻿import StudentPortal from "./components/student-portal";
+
+export default StudentPortal;
+
+export const portalAlumnoRoutes = [
+  { path: "/alumno", element: <StudentPortal showDashboard /> },
 ];

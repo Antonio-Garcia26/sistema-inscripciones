@@ -1,17 +1,33 @@
 package com.nube.inscripciones.solicitudes;
 
+import java.time.ZoneId;
 import java.util.List;
+
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.stereotype.Component;
 
-import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
+import com.nube.inscripciones.pagos.dto.AdeudoDTO;
+import com.nube.inscripciones.pagos.dto.EmitirReferenciaRequest;
+import com.nube.inscripciones.pagos.dto.ReferenciaDTO;
+import com.nube.inscripciones.pagos.service.PagosService;
 
-/** Lee las tablas de init.sql con la identidad autenticada. La emisión bancaria es externa. */
+/**
+ * Puente entre Solicitudes (Equipo 4) y los datos academicos/pagos reales.
+ *
+ * La version original de este adaptador solo leia {@code public.adeudos} y
+ * dejaba la emision bancaria desconectada. En la integracion final usa el
+ * servicio de Pagos (Equipo 5) para reutilizar exactamente el mismo flujo de
+ * referencias, montos y conciliacion.
+ */
+@Component
 final class DatosAcademicosSolicitudes implements IntegracionSolicitudes {
-    private final JdbcTemplate db;
 
-    DatosAcademicosSolicitudes(JdbcTemplate db) {
+    private final JdbcTemplate db;
+    private final PagosService pagos;
+
+    DatosAcademicosSolicitudes(JdbcTemplate db, PagosService pagos) {
         this.db = db;
+        this.pagos = pagos;
     }
 
     @Override
@@ -37,32 +53,52 @@ final class DatosAcademicosSolicitudes implements IntegracionSolicitudes {
 
     @Override
     public List<Adeudo> adeudos(String alumnoId) {
-        return db.query("""
-            SELECT id_adeudo::text AS id, concepto, (monto * 100)::bigint AS centavos
-            FROM public.adeudos WHERE numero_control = ? AND NOT pagado AND monto > 0
-            ORDER BY fecha_registro DESC, id_adeudo DESC
-            """, (fila, n) -> new Adeudo(fila.getString("id"), fila.getString("concepto"),
-                fila.getLong("centavos"), "MXN"), alumnoId);
+        return pagos.listarAdeudos(alumnoId, false).stream()
+                .map(this::aAdeudo)
+                .toList();
+    }
+
+    private Adeudo aAdeudo(AdeudoDTO a) {
+        return new Adeudo(String.valueOf(a.idAdeudo()), a.concepto(), a.montoCentavos(), a.moneda());
     }
 
     @Override
     public List<Pago> pagosConciliados(String alumnoId) {
-        // El esquema académico no contiene un registro de conciliación bancaria.
-        return List.of();
+        return pagos.estadoCuenta(alumnoId).referencias().stream()
+                .filter(r -> "CONCILIADO".equalsIgnoreCase(r.estatus()))
+                .map(this::aPago)
+                .toList();
+    }
+
+    private Pago aPago(ReferenciaDTO r) {
+        return new Pago(String.valueOf(r.idReferencia()), r.concepto(), r.montoCentavos(), r.moneda());
     }
 
     @Override
     public boolean emisionDisponible() {
-        return false;
+        return true;
     }
 
     @Override
     public boolean facturacionDisponible() {
-        return false;
+        return true;
     }
 
     @Override
     public Referencia emitirReferencia(String alumnoId, String adeudoId) {
-        throw new ResponseStatusException(SERVICE_UNAVAILABLE, "La emisión bancaria aún no está conectada");
+        Integer idAdeudo;
+        try {
+            idAdeudo = Integer.valueOf(adeudoId);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("El adeudo indicado no es valido", ex);
+        }
+        ReferenciaDTO ref = pagos.emitirReferencia(new EmitirReferenciaRequest(alumnoId, idAdeudo));
+        return new Referencia(
+                ref.lineaCaptura(),
+                ref.montoCentavos(),
+                ref.moneda(),
+                ref.fechaVencimiento() == null
+                        ? null
+                        : ref.fechaVencimiento().atZone(ZoneId.systemDefault()).toOffsetDateTime());
     }
 }

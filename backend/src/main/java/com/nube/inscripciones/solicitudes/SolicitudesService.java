@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.nube.inscripciones.pagos.service.PagosService;
 import com.nube.inscripciones.solicitudes.IntegracionSolicitudes.Alumno;
 import com.nube.inscripciones.solicitudes.SolicitudesController.AtencionEntrada;
 import com.nube.inscripciones.solicitudes.SolicitudesController.CasoEntrada;
@@ -46,10 +47,11 @@ public class SolicitudesService {
     private final ObjectProvider<IntegracionSolicitudes> integraciones;
     private final IntegracionSolicitudes datosAcademicos;
 
-    public SolicitudesService(JdbcTemplate db, ObjectProvider<IntegracionSolicitudes> integraciones) {
+    public SolicitudesService(JdbcTemplate db, ObjectProvider<IntegracionSolicitudes> integraciones,
+                               PagosService pagos) {
         this.db = db;
         this.integraciones = integraciones;
-        this.datosAcademicos = new DatosAcademicosSolicitudes(db);
+        this.datosAcademicos = new DatosAcademicosSolicitudes(db, pagos);
     }
 
     public Map<String, Object> panel(String usuario) {

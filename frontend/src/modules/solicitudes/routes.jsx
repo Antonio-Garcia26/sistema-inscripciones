@@ -1,3 +1,5 @@
-﻿export const solicitudesRoutes = [
-  { path: "/solicitudes", element: <div>Modulo Solicitudes (Equipo 4)</div> },
+import Solicitudes from "./Solicitudes";
+
+export const solicitudesRoutes = [
+  { path: "/solicitudes", element: <Solicitudes /> },
 ];

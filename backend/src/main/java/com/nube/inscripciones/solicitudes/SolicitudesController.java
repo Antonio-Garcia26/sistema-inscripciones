@@ -51,26 +51,26 @@ public class SolicitudesController {
     }
 
     @GetMapping("/coordinacion/bandeja")
-    @PreAuthorize("hasRole('COORDINADOR')")
+    @PreAuthorize("hasAnyRole('COORDINADOR','ADMIN')")
     public Map<String, List<Map<String, Object>>> bandejaCompleta() {
         return service.bandejaCompleta();
     }
 
     @GetMapping("/coordinacion/casos")
-    @PreAuthorize("hasRole('COORDINADOR')")
+    @PreAuthorize("hasAnyRole('COORDINADOR','ADMIN')")
     public List<Map<String, Object>> bandeja() {
         return service.bandeja();
     }
 
     @PatchMapping("/coordinacion/casos/{folio}")
-    @PreAuthorize("hasRole('COORDINADOR')")
+    @PreAuthorize("hasAnyRole('COORDINADOR','ADMIN')")
     public Map<String, Object> atender(Principal usuario, @PathVariable("folio") UUID folio,
                                        @RequestBody AtencionEntrada entrada) {
         return service.atender(usuario.getName(), folio, entrada);
     }
 
     @PatchMapping("/coordinacion/casos/{folio}/horario")
-    @PreAuthorize("hasRole('COORDINADOR')")
+    @PreAuthorize("hasAnyRole('COORDINADOR','ADMIN')")
     public Map<String, Object> horario(Principal usuario, @PathVariable("folio") UUID folio,
                                         @RequestBody HorarioEntrada entrada) {
         return service.horario(usuario.getName(), folio, entrada);
