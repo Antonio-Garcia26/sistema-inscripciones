@@ -1,0 +1,163 @@
+# Guía de Demostración del Sistema Integrado
+## Instituto Tecnológico de Toluca · Sistema de Inscripciones y Servicios Escolares
+
+Este documento contiene la guía paso a paso para la demostración del sistema, las credenciales de prueba, la correspondencia de módulos con cada equipo y las instrucciones de arranque y reinicio.
+
+---
+
+## 1. Arranque Rápido para la Demostración
+
+Asegúrate de que **Docker Desktop** esté abierto y ejecutándose. Abre una terminal en la raíz del proyecto y ejecuta:
+
+```bash
+# 1. Detener contenedores previos y limpiar volúmenes para iniciar con datos limpios
+docker compose down -v
+
+# 2. Compilar e iniciar los servicios en segundo plano
+docker compose up --build -d
+
+# 3. Verificar que los servicios estén activos y saludables
+docker compose ps
+```
+
+Una vez que los tres contenedores estén en ejecución (`inscripciones_db`, `inscripciones_backend`, `inscripciones_frontend`):
+
+- **Frontend (Web):** [http://localhost:5173](http://localhost:5173)
+- **Health Check:** [http://localhost:5173/actuator/health](http://localhost:5173/actuator/health) (o [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health))
+- **Base de Datos (PostgreSQL):** `localhost:5432` (usuario: `admin`, contraseña: `password_local_123`, bd: `inscripciones_db`)
+
+---
+
+## 2. Cuentas de Demostración Disponibles
+
+Todas las cuentas usan la misma contraseña: **`Demo1234!`**
+
+| Rol | Usuario / Correo | Nombre | Propósito en la Demostración |
+| :--- | :--- | :--- | :--- |
+| **ALUMNO (Regular)** | `22280101` | Ana Sofía Martínez López | Alumna regular de Sistemas, promedio 95.07, **sin adeudos**, turno activo de reinscripción para elegir bloques y registrar casos críticos. |
+| **ALUMNO (Con Adeudo)** | `22280102` | Luis Fernando Hernández Gómez | Alumno con **adeudo pendiente de $2,850.00** (Cuota de Reinscripción). Ideal para demostrar la emisión de orden de pago con línea de captura bancaria de 26 dígitos. |
+| **ALUMNO (Regular)** | `22280103` | Diego Torres Vega | Alumno regular para pruebas adicionales de consulta académica y estado de cuenta. |
+| **COORDINADOR** | `coordinacion@toluca.tecnm.mx` | Coordinación Académica | Gestión y atención de casos críticos de alumnos, visualización de tablero de reportes y consola de notificaciones. |
+| **FINANZAS** | `finanzas@toluca.tecnm.mx` | Recursos Financieros | Resumen financiero institucional, conciliación bancaria, adeudos por liquidar y tablero de reportes. |
+| **ADMIN** | `admin@toluca.tecnm.mx` | Administrador del Sistema | Acceso total a todos los módulos: coordinación, finanzas, reportes y consola de notificaciones institucionales. |
+
+> **Nota:** La pantalla de inicio de sesión (`/login`) cuenta con **botones de acceso rápido** en la parte inferior para iniciar sesión con cualquiera de estas cuentas con un solo clic.
+
+---
+
+## 3. Matriz de Participación de los 8 Equipos
+
+Todos los módulos y ramas fueron unificados e interconectados en el sistema local:
+
+| Equipo | Módulo / Área | Aportación Integrada en el Sistema | Cómo Demostrarlo |
+| :---: | :--- | :--- | :--- |
+| **1** | **Infraestructura & Auth** | Seguridad JWT, control de sesiones, roles (`ALUMNO`, `COORDINADOR`, `FINANZAS`, `ADMIN`), contraseñas con BCrypt, filtros de seguridad, proxy Nginx y layout con navegación por rol. | Login en `/login`, botones rápidos, cierre de sesión y redirección automática según rol. |
+| **2** | **Portal del Alumno** | Vista institucional del estudiante: bienvenida personalizada, resumen académico (promedio, créditos), consulta de Cárdex con calificaciones reales de PostgreSQL, visualizador de horarios y emisión de póliza/IMSS. | Entrar como `22280101` a `/alumno`. Ver Cárdex, Horarios y accesos directos en el menú lateral. |
+| **3** | **Reinscripción** | Sistema de reinscripción por bloques horarios (Matutino 7A, Mixto 7B, Vespertino 7C), control de cupos en tiempo real, validación de créditos (28 créditos) y simulador con reinicio de turno. | Ir a `/reinscripcion`. Ver el turno activo, seleccionar el Bloque 7A, revisar horario y confirmar inscripción. |
+| **4** | **Solicitudes & Casos** | Panel de trámites escolares para alumnos (orden de pago, facturación de pagos conciliados y registro de casos críticos) y bandeja de coordinación académica para resolver incidencias. | En `/solicitudes`, generar orden o crear caso crítico. En `/coordinacion`, revisar la bandeja y atender el caso. |
+| **5** | **Pagos & Finanzas** | Módulo financiero: catálogo de adeudos, generación de referencias bancarias con algoritmo de línea de captura de 26 dígitos, estado de cuenta por alumno y conciliación bancaria. | En `/pagos`, el alumno `22280102` ve su adeudo de $2,850. En `/pagos/finanzas`, el área financiera ve métricas globales y conciliación. |
+| **6** | **Base de Datos Compartida** | Esquema SQL relacional unificado (`01` al `11`), catálogo de carreras/materias, triggers de auditoría, bitácora y tablas de comprobantes y notificaciones utilizadas por los demás equipos. | Tablas compartidas `bitacora_auditoria`, `comprobantes_pago` y `envios_correo` alimentan los módulos de notificaciones y reportes. |
+| **7** | **Tablero de Reportes** | Métricas agregadas en tiempo real de la base de datos: total de inscritos vs. meta, porcentaje de avance, alumnos con adeudo, desglose por carrera, filtros dinámicos y exportación a CSV. | Ir a `/reportes` como Coordinador, Finanzas o Admin. Filtrar por carrera o estado de pago y presionar "Exportar CSV". |
+| **8** | **Notificaciones** | Bandeja de avisos para alumnos en `/notificaciones` y consola administrativa multisección (estudiantes, citas, notificaciones enviadas, comprobantes e historial de envíos de correo). | Ir a `/notificaciones` como alumno para ver avisos, o como Admin para ver la consola institucional con 5 pestañas de control. |
+
+---
+
+## 4. Guión de Presentación Recomendado (Paso a Paso)
+
+Sigue este flujo durante la presentación para mostrar el trabajo conjunto de forma natural y fluida:
+
+### Paso 1: Autenticación y Seguridad (Equipo 1)
+1. Abre [http://localhost:5173/login](http://localhost:5173/login).
+2. Explica que la plataforma cuenta con autenticación basada en **JSON Web Tokens (JWT)**, contraseñas hasheadas con BCrypt y autorización basada en roles.
+3. Muestra los accesos rápidos en la parte inferior y haz clic en **"Alumno Regular (22280101)"**.
+
+### Paso 2: Portal Institucional del Estudiante (Equipo 2)
+1. Al ingresar, el sistema redirige automáticamente a `/alumno`.
+2. Muestra los datos de **Ana Sofía Martínez López**: carrera (Sistemas), promedio (95.07), semestre actual y créditos.
+3. En el menú lateral, abre **"Cárdex"** para ver las asignaturas cursadas con calificaciones reales provenientes de PostgreSQL.
+4. Muestra la pestaña **"Horarios"** y cómo el portal integra en su menú los enlaces a los demás servicios escolares (Reinscripción, Pagos, Solicitudes y Notificaciones).
+
+### Paso 3: Proceso de Reinscripción por Bloques (Equipo 3)
+1. Haz clic en **"Reinscripción"** en el menú (o visita `/reinscripcion`).
+2. Muestra que el turno está activo en el periodo `DEMO7` con una ventana de tiempo y 28 créditos permitidos.
+3. Haz clic en **"¡Es tu turno! Elegir mi bloque"**.
+4. Muestra la comparación visual de bloques:
+   - **Bloque 7A (Matutino):** 7:00 a 14:00 h (30 lugares).
+   - **Bloque 7B (Mixto):** 10:00 a 17:00 h (Últimos 3 lugares).
+   - **Bloque 7C (Vespertino):** 14:00 a 21:00 h (25 lugares).
+5. Selecciona el **Bloque 7A**, haz clic en **"Inscribirme en el Bloque 7A"** y confirma en el modal.
+6. El sistema guarda la inscripción en la base de datos, reduce los cupos y marca el estatus como **"REINSCRITO"**.
+7. *(Opcional)* Si se desea reiniciar el simulador en vivo, presiona **"Iniciar práctica"**.
+8. Haz clic en **"Volver al portal"** para regresar a la vista del alumno.
+
+### Paso 4: Adeudos, Referencias Bancarias y Solicitudes (Equipo 4 y Equipo 5)
+1. Cierra sesión haciendo clic en el perfil del alumno (arriba a la derecha) -> **"Salir"**.
+2. En `/login`, haz clic en el botón rápido **"Alumno con Adeudo (22280102)"** (Luis Fernando Hernández Gómez).
+3. Entra a **Pagos** (`/pagos`): el sistema detecta de inmediato que Luis Fernando tiene un adeudo pendiente de **$2,850.00** por concepto de "Cuota de Reinscripción Semestral 2026-2".
+4. Entra a **Solicitudes** (`/solicitudes`):
+   - Muestra las tres opciones: Orden de pago, Solicitud de factura y Caso crítico.
+   - Entra a **"Orden de pago"**: el sistema consulta sus adeudos con el servicio del Equipo 5.
+   - Selecciona el adeudo y presiona **"Generar orden de pago"**.
+   - Se genera una orden con **referencia bancaria oficial de 26 dígitos** y vigencia.
+   - Vuelve al inicio de Solicitudes y entra a **"Caso crítico"**:
+     - Asunto: `Solicitud de cambio de grupo por horario laboral`
+     - Descripción: `Requiero cambio de la materia de Redes al turno matutino por motivos de empleo.`
+     - Presiona **"Registrar caso"**. El sistema confirma el registro con folio.
+
+### Paso 5: Coordinación Académica (Equipo 4)
+1. Cierra sesión e ingresa como **"Coordinación"** (`coordinacion@toluca.tecnm.mx`).
+2. El sistema redirige a `/coordinacion`.
+3. Muestra la bandeja de coordinación académica:
+   - El caso recién registrado por Luis Fernando aparece en tiempo real en la lista.
+   - Se puede revisar el folio, fecha, asunto y dar seguimiento o respuesta.
+   - También se pueden consultar las órdenes y solicitudes del alumnado.
+
+### Paso 6: Gestión Financiera (Equipo 5)
+1. En la barra superior (o cerrando sesión e ingresando como `finanzas@toluca.tecnm.mx`), ve a **Pagos** (`/pagos/finanzas`).
+2. Muestra el panel de finanzas:
+   - Resumen de ingresos, adeudos activos y referencias emitidas.
+   - Módulo de conciliación bancaria para procesar los pagos realizados por los alumnos.
+
+### Paso 7: Tablero de Reportes en Tiempo Real (Equipo 7)
+1. Haz clic en **"Reportes"** en la barra superior (`/reportes`).
+2. Destaca que la información proviene directamente de la base de datos PostgreSQL:
+   - **Tarjetas de resumen:** Total de inscritos, meta institucional, porcentaje de avance general y alumnos con adeudos.
+   - **Avance por carrera:** Métricas desglosadas (Sistemas, Industrial, etc.) con sus respectivas metas.
+   - **Tabla de registros:** Búsqueda en tiempo real por nombre o número de control, y filtros por carrera y estado de pago (Conciliado / Adeudo).
+3. Haz clic en **"Exportar CSV"**: el navegador descarga inmediatamente el archivo `reporte_inscripciones_YYYY-MM-DD.csv` con los datos filtrados.
+
+### Paso 8: Consola de Notificaciones y Bitácora (Equipo 8 y Equipo 6)
+1. Haz clic en **"Notificaciones"** en la barra superior (`/notificaciones`).
+2. Muestra las pestañas de administración:
+   - **Estudiantes:** Lista de alumnos con sus correos y teléfonos institucionales.
+   - **Citas recibidas:** Horarios asignados de atención.
+   - **Notificaciones:** Avisos registrados en el sistema.
+   - **Comprobantes e Historial:** Basados en las tablas `comprobantes_pago` y `envios_correo` creadas por el esquema del Equipo 6.
+   - Nota técnica: Si no hay servidor SMTP externo configurado, el sistema no truena; registra los avisos y marca el correo como `NO_CONFIGURADO` de forma segura.
+
+---
+
+## 5. Comandos Útiles para el Presentador
+
+### Reiniciar la base de datos a su estado original
+Si durante las pruebas o ensayos se modificaron datos y deseas que el sistema vuelva a estar como nuevo antes de pasar al frente:
+```bash
+docker compose down -v
+docker compose up -d
+```
+En aproximadamente 15 segundos la base de datos volverá a estar inicializada con todos los periodos y alumnos limpios.
+
+### Ver logs en caso de duda
+```bash
+# Ver logs del backend
+docker logs -f inscripciones_backend
+
+# Ver logs de la base de datos
+docker logs -f inscripciones_db
+```
+
+### Probar salud del sistema desde consola
+```bash
+curl http://localhost:5173/actuator/health
+# Debe responder: {"groups":["liveness","readiness"],"status":"UP"}
+```
