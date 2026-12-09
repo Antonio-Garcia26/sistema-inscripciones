@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
 import { apiFetch } from "../../api/client";
 import "./reinscripcion.css";
 
@@ -180,13 +182,13 @@ function Encabezado({ children }) {
         <div className="ri-ancho">
           <span>Sistema de Reinscripción</span>
           {children}
-          <a
+          <Link
             className="ri-btn ri-btn-sec"
-            href="/alumno"
+            to="/alumno"
             style={{ minHeight: 30, padding: "4px 12px", fontSize: 12 }}
           >
             Volver al portal
-          </a>
+          </Link>
         </div>
       </div>
     </header>
@@ -510,6 +512,7 @@ function CargaMaterias({ carga }) {
 /* ---------- Lógica de la cita ---------- */
 
 function CargaPeriodo({ periodo, precarga, id, formulario }) {
+  const { user } = useAuth();
   const [consulta, setConsulta] = useState(id ? null : precarga);
   const [pendiente, setPendiente] = useState(Boolean(id) || !precarga);
   const [error, setError] = useState("");
@@ -612,7 +615,13 @@ function CargaPeriodo({ periodo, precarga, id, formulario }) {
       <div className="ri-carga" aria-busy={pendiente}>
         {avisos}
         {carga && <>
-          <DatosAlumno carga={carga} periodo={periodo} alumno={demo ? ALUMNO_DEMO : null} />
+          <DatosAlumno carga={carga} periodo={periodo} alumno={user ? {
+            nombre: user.nombre || "Ana Sofía Martínez López",
+            control: user.numeroControl || user.username || "22280101",
+            carrera: user.carrera || "INGENIERÍA EN SISTEMAS COMPUTACIONALES",
+            especialidad: "TECNOLOGÍAS EMERGENTES",
+            correo: user.email || `${user.numeroControl || user.username || "22280101"}@toluca.tecnm.mx`,
+          } : ALUMNO_DEMO} />
           <PanelReinscripcion carga={carga} demo={demo} pendiente={pendiente} onActualizar={actualizar}
             onEntrar={() => setEligiendo(true)}
             onPractica={() => modificar("/reiniciar-demo", "POST", () => setEligiendo(true))} />

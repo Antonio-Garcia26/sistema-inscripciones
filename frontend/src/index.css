@@ -8,6 +8,17 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* Variables institucionales compartidas (Pagos, Solicitudes, Portal) */
+  --text-h: #0f274a;
+  --text: #1e293b;
+  --accent: #003b71;
+  --accent-bg: rgba(0, 59, 113, 0.06);
+  --accent-border: rgba(0, 59, 113, 0.22);
+  --border: #e2e8f0;
+  --bg: #ffffff;
+  --shadow: 0 4px 18px rgba(15, 39, 74, 0.06);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 * {
