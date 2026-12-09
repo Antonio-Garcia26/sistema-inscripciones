@@ -49,6 +49,7 @@ function FormularioHorario({ caso, ocupado, guardar }) {
 }
 
 export default function Coordinacion() {
+  const [pestana, setPestana] = useState("solicitudes"); // 'solicitudes' | 'nuevo-alumno'
   const [bandeja, setBandeja] = useState({ casos: [], facturas: [], ordenes: [] });
   const { casos } = bandeja;
   const [tipo, setTipo] = useState("");
@@ -61,6 +62,36 @@ export default function Coordinacion() {
   const [cargando, setCargando] = useState(true);
   const [revision, setRevision] = useState(0);
   const dialogo = useRef(null);
+
+  // Estados para Registro de Alumno
+  const [carreras, setCarreras] = useState([]);
+  const [formAlumno, setFormAlumno] = useState({
+    numeroControl: "",
+    nombre: "",
+    apellidoPaterno: "",
+    apellidoMaterno: "",
+    idCarrera: "",
+    semestreActual: 1,
+    promedioGeneral: "85.00",
+    password: "Demo1234!",
+  });
+  const [registroExito, setRegistroExito] = useState(null);
+  const [registroError, setRegistroError] = useState("");
+  const [registrando, setRegistrando] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/alumnos/gestion/carreras", {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` },
+    })
+      .then((r) => r.ok ? r.json() : [])
+      .then((data) => {
+        setCarreras(data);
+        if (data.length > 0 && !formAlumno.idCarrera) {
+          setFormAlumno((prev) => ({ ...prev, idCarrera: data[0].id_carrera }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -126,9 +157,243 @@ export default function Coordinacion() {
       .some((valor) => String(valor ?? "").toLocaleLowerCase("es-MX").includes(termino))
   );
 
+  async function registrarNuevoAlumno(e) {
+    e.preventDefault();
+    setRegistroError("");
+    setRegistroExito(null);
+    setRegistrando(true);
+    try {
+      const res = await fetch("/api/alumnos/gestion/registrar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        body: JSON.stringify({
+          ...formAlumno,
+          idCarrera: Number(formAlumno.idCarrera),
+          semestreActual: Number(formAlumno.semestreActual),
+          promedioGeneral: parseFloat(formAlumno.promedioGeneral),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || data.error || "No se pudo registrar el estudiante.");
+      }
+
+      setRegistroExito(data);
+      setFormAlumno({
+        numeroControl: "",
+        nombre: "",
+        apellidoPaterno: "",
+        apellidoMaterno: "",
+        idCarrera: carreras[0]?.id_carrera || "",
+        semestreActual: 1,
+        promedioGeneral: "85.00",
+        password: "Demo1234!",
+      });
+    } catch (err) {
+      setRegistroError(err.message);
+    } finally {
+      setRegistrando(false);
+    }
+  }
+
   return <Marco zona="Coordinación">
     <section className={s.hero}><div><p>Servicios escolares</p><h1>Panel de coordinación</h1>
-      <p>Consulta las solicitudes de estudiantes y asigna horarios de atención para los casos críticos.</p></div></section>
+      <p>Gestión de estudiantes, solicitudes académicas y atención a casos críticos.</p></div></section>
+
+    {/* Selector de pestañas */}
+    <div style={{ display: "flex", gap: "10px", margin: "16px 0" }}>
+      <button
+        type="button"
+        className={pestana === "solicitudes" ? s.primario : s.secundario}
+        onClick={() => setPestana("solicitudes")}
+      >
+        Bandeja de solicitudes
+      </button>
+      <button
+        type="button"
+        className={pestana === "nuevo-alumno" ? s.primario : s.secundario}
+        onClick={() => setPestana("nuevo-alumno")}
+      >
+        + Registrar nuevo alumno
+      </button>
+    </div>
+
+    {pestana === "nuevo-alumno" && (
+      <section className={s.panel} aria-labelledby="form-nuevo-alumno">
+        <header className={s.fila}>
+          <h2 id="form-nuevo-alumno">Alta Oficial de Nuevo Alumno</h2>
+        </header>
+        <p style={{ fontSize: "0.88rem", color: "#64748b", marginBottom: "16px" }}>
+          Al registrar al estudiante se creará automáticamente su cuenta institucional, expediente escolar y su cita activa de reinscripción por bloques para el periodo vigente.
+        </p>
+
+        {registroExito && (
+          <div style={{ padding: "12px 16px", borderRadius: "8px", background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", marginBottom: "16px" }}>
+            <h4 style={{ margin: "0 0 4px", fontWeight: "bold" }}>¡Estudiante registrado con éxito!</h4>
+            <p style={{ margin: "0 0 2px", fontSize: "0.85rem" }}><strong>No. Control:</strong> {registroExito.numeroControl} · <strong>Nombre:</strong> {registroExito.nombreCompleto}</p>
+            <p style={{ margin: "0 0 2px", fontSize: "0.85rem" }}><strong>Carrera:</strong> {registroExito.carrera} · <strong>Semestre:</strong> {registroExito.semestre}° · <strong>Promedio:</strong> {registroExito.promedio}</p>
+            <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "#047857" }}>{registroExito.mensaje}</p>
+          </div>
+        )}
+
+        {registroError && (
+          <div style={{ padding: "12px 16px", borderRadius: "8px", background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", marginBottom: "16px" }}>
+            <strong>Error:</strong> {registroError}
+          </div>
+        )}
+
+        <form onSubmit={registrarNuevoAlumno} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Número de Control *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="Ej. 22280300"
+              value={formAlumno.numeroControl}
+              onChange={(e) => setFormAlumno({ ...formAlumno, numeroControl: e.target.value.toUpperCase() })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Nombre(s) *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="Ej. Juan Carlos"
+              value={formAlumno.nombre}
+              onChange={(e) => setFormAlumno({ ...formAlumno, nombre: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Apellido Paterno *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="Ej. García"
+              value={formAlumno.apellidoPaterno}
+              onChange={(e) => setFormAlumno({ ...formAlumno, apellidoPaterno: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Apellido Materno
+            </label>
+            <input
+              type="text"
+              placeholder="Ej. Mendoza"
+              value={formAlumno.apellidoMaterno}
+              onChange={(e) => setFormAlumno({ ...formAlumno, apellidoMaterno: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Carrera *
+            </label>
+            <select
+              required
+              value={formAlumno.idCarrera}
+              onChange={(e) => setFormAlumno({ ...formAlumno, idCarrera: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            >
+              {carreras.map((c) => (
+                <option key={c.id_carrera} value={c.id_carrera}>
+                  {c.siglas} — {c.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Semestre Actual (1 al 9) *
+            </label>
+            <input
+              type="number"
+              min="1"
+              max="9"
+              required
+              value={formAlumno.semestreActual}
+              onChange={(e) => setFormAlumno({ ...formAlumno, semestreActual: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Promedio General (0 a 100) *
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              max="100"
+              required
+              value={formAlumno.promedioGeneral}
+              onChange={(e) => setFormAlumno({ ...formAlumno, promedioGeneral: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "0.8rem", fontWeight: "bold", marginBottom: "4px" }}>
+              Contraseña de Acceso *
+            </label>
+            <input
+              type="text"
+              required
+              value={formAlumno.password}
+              onChange={(e) => setFormAlumno({ ...formAlumno, password: e.target.value })}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            />
+          </div>
+
+          <div style={{ gridColumn: "1 / -1", marginTop: "12px", display: "flex", gap: "10px" }}>
+            <button type="submit" className={s.primario} disabled={registrando}>
+              {registrando ? "Registrando alumno…" : "Guardar y activar alumno"}
+            </button>
+            <button
+              type="button"
+              className={s.secundario}
+              onClick={() => {
+                setFormAlumno({
+                  numeroControl: "",
+                  nombre: "",
+                  apellidoPaterno: "",
+                  apellidoMaterno: "",
+                  idCarrera: carreras[0]?.id_carrera || "",
+                  semestreActual: 1,
+                  promedioGeneral: "85.00",
+                  password: "Demo1234!",
+                });
+                setRegistroError("");
+                setRegistroExito(null);
+              }}
+            >
+              Limpiar formulario
+            </button>
+          </div>
+        </form>
+      </section>
+    )}
+
+    {pestana === "solicitudes" && <>
     <section className={s.seccion} aria-label="Indicadores de casos">
       <div className={s.estadisticas}>
         {filtros.map(([clave, nombre]) => <button key={clave} className={s.estadistica} aria-pressed={filtro === clave}
@@ -189,5 +454,6 @@ export default function Coordinacion() {
         {caso.estado === "RESUELTO" && <p className={s.ayuda}>{estados.RESUELTO} · {fecha(caso.actualizado_en)}</p>}
       </div>}
     </dialog>
+    </>}
   </Marco>;
 }

@@ -71,6 +71,9 @@ public class SecurityConfig {
                     .hasAnyRole("FINANZAS", "ADMIN")
                 .requestMatchers("/api/pagos/**").authenticated()
 
+                // Gestión de alumnos para coordinadores y administradores
+                .requestMatchers("/api/alumnos/gestion/**").hasAnyRole("COORDINADOR", "ADMIN")
+
                 // Portal del alumno.
                 .requestMatchers("/api/alumnos/**").hasRole("ALUMNO")
 
