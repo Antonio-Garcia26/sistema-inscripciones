@@ -1,69 +1,114 @@
-'use client';
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useState } from 'react';
-import { BadgeCheck, Building2, CalendarDays, CheckCircle2, Hash, HeartPulse, Info, Mail, Map, MapPin, Phone, Save, Smartphone, UserRound, } from 'lucide-react';
-const initialData = {
-    studentName: 'Erick Flores Guadarrama',
-    controlNumber: '21281038',
-    semester: '7',
-    career: 'Ingeniería en Tecnologías de la Información y Comunicaciones',
-    birthDate: '2003-03-03',
-    bloodType: 'O+',
-    sex: 'Masculino',
-    homePhone: '722 000 0100',
-    mobilePhone: '722 000 0101',
-    email: 'erick.flores@example.com',
-    originState: 'Estado de México',
-    schoolCode: 'CCT-DEMO-001',
-    institutionName: 'Preparatoria Tecnológica de Toluca (Demo)',
-    addressState: 'Estado de México',
-    municipality: 'Toluca',
-    street: 'Avenida Tecnológica',
-    exteriorNumber: '123',
-    neighborhood: 'Centro',
-    postalCode: '50000',
-    emergencyName: 'María Flores (Demo)',
-    emergencyState: 'Estado de México',
-    emergencyMunicipality: 'Toluca',
-    emergencyStreet: 'Avenida Tecnológica',
-    emergencyNeighborhood: 'Centro',
-    emergencyExteriorNumber: '123',
-    emergencyPostalCode: '50000',
-    emergencyHomePhone: '722 000 0102',
-    emergencyMobilePhone: '722 000 0103',
-    workplace: 'Empresa de ejemplo',
-};
-const states = [
-    'Estado de México',
-    'Ciudad de México',
-    'Hidalgo',
-    'Morelos',
-    'Puebla',
-    'Querétaro',
-];
-const inputClassName = 'w-full min-w-0 bg-transparent px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 read-only:bg-slate-50 read-only:text-slate-500';
-function Field({ label, icon: Icon, children, className = '', }) {
-    return (_jsxs("label", { className: `block min-w-0 ${className}`, children: [_jsx("span", { className: "mb-1.5 block text-xs font-medium text-slate-600", children: label }), _jsxs("span", { className: "flex min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-[#003b71] focus-within:ring-2 focus-within:ring-blue-100", children: [_jsx("span", { "aria-hidden": "true", className: "flex w-10 shrink-0 items-center justify-center border-r border-slate-200 bg-slate-50 text-slate-400", children: _jsx(Icon, { size: 15 }) }), children] })] }));
+import { useEffect, useState } from 'react'
+import { BookOpen, GraduationCap, Info, Mail, UserRound } from 'lucide-react'
+import StudentPersonalDataDemo from './student-personal-data-demo.jsx'
+import { requestStudentData } from './student-api.js'
+import { getStudentDataError } from './student-data.js'
+
+function ProfileField({ label, value }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <dt className="text-xs font-medium text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words text-sm font-semibold text-slate-800">
+        {value ?? 'No registrado'}
+      </dd>
+    </div>
+  )
 }
-function Section({ title, icon: Icon, children, }) {
-    return (_jsxs("section", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm", children: [_jsxs("div", { className: "flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:px-5", children: [_jsx("span", { className: "flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-[#003b71]", children: _jsx(Icon, { size: 18 }) }), _jsx("h3", { className: "text-sm font-semibold text-slate-900", children: title })] }), _jsx("div", { className: "grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3", children: children })] }));
-}
+
 export default function StudentPersonalData() {
-    const [form, setForm] = useState(initialData);
-    const [saved, setSaved] = useState(false);
-    function updateField(field, value) {
-        setForm((current) => ({ ...current, [field]: value }));
-        setSaved(false);
+  const [state, setState] = useState({ status: 'loading', profile: null, error: '' })
+
+  useEffect(() => {
+    let isMounted = true
+
+    requestStudentData('/alumnos/me')
+      .then((profile) => {
+        if (!profile || !profile.numeroControl) {
+          throw new Error('La respuesta del perfil no contiene número de control.')
+        }
+        if (isMounted) setState({ status: 'loaded', profile, error: '' })
+      })
+      .catch((error) => {
+        if (isMounted) {
+          setState({ status: 'demo', profile: null, error: getStudentDataError(error) })
+        }
+      })
+
+    return () => {
+      isMounted = false
     }
-    function handleSubmit(event) {
-        event.preventDefault();
-        setSaved(true);
-    }
-    function textField(label, field, icon, options = {}) {
-        return (_jsx(Field, { label: label, icon: icon, className: options.className, children: _jsx("input", { className: inputClassName, onChange: (event) => updateField(field, event.target.value), readOnly: options.readOnly, required: !options.readOnly, type: options.type ?? 'text', value: form[field] }) }, field));
-    }
-    function selectField(label, field, icon, options) {
-        return (_jsx(Field, { label: label, icon: icon, children: _jsx("select", { className: inputClassName, onChange: (event) => updateField(field, event.target.value), value: form[field], children: options.map((option) => (_jsx("option", { value: option, children: option }, option))) }) }, field));
-    }
-    return (_jsxs("section", { "aria-labelledby": "personal-data-title", className: "space-y-5", children: [_jsxs("div", { className: "flex flex-col justify-between gap-3 sm:flex-row sm:items-end", children: [_jsxs("div", { children: [_jsx("p", { className: "text-xs font-semibold uppercase tracking-[0.16em] text-orange-600", children: "Cuenta del estudiante" }), _jsx("h2", { id: "personal-data-title", className: "mt-1 text-xl font-bold text-slate-900 sm:text-2xl", children: "Datos personales" }), _jsx("p", { className: "mt-1 text-sm text-slate-500", children: "Revisa y actualiza tu informaci\u00F3n de contacto y domicilio." })] }), _jsxs("span", { className: "inline-flex w-fit items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-[#003b71]", children: [_jsx(Info, { size: 14 }), "Datos de demostraci\u00F3n"] })] }), _jsxs("form", { className: "space-y-5", onSubmit: handleSubmit, children: [_jsxs(Section, { title: "Informaci\u00F3n personal", icon: UserRound, children: [textField('Nombre del estudiante', 'studentName', UserRound, { className: 'sm:col-span-2' }), textField('Número de control', 'controlNumber', Hash, { readOnly: true }), textField('Carrera', 'career', Building2, { readOnly: true, className: 'sm:col-span-2' }), textField('Semestre actual', 'semester', CalendarDays, { readOnly: true }), textField('Fecha de nacimiento', 'birthDate', CalendarDays, { type: 'date' }), selectField('Tipo de sangre', 'bloodType', HeartPulse, ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']), selectField('Sexo', 'sex', UserRound, ['Femenino', 'Masculino', 'Prefiero no decirlo']), textField('Teléfono fijo', 'homePhone', Phone, { type: 'tel' }), textField('Teléfono celular', 'mobilePhone', Smartphone, { type: 'tel' }), textField('Correo electrónico', 'email', Mail, { type: 'email', className: 'sm:col-span-2' }), selectField('Estado de procedencia', 'originState', MapPin, states), textField('Clave de la institución', 'schoolCode', BadgeCheck), textField('Institución de procedencia', 'institutionName', Building2, { className: 'sm:col-span-2 xl:col-span-1' })] }), _jsxs(Section, { title: "Datos domiciliarios", icon: Map, children: [selectField('Estado', 'addressState', MapPin, states), textField('Municipio', 'municipality', Map), textField('Calle', 'street', MapPin), textField('Número exterior', 'exteriorNumber', Hash), textField('Colonia', 'neighborhood', MapPin), textField('Código postal', 'postalCode', Hash)] }), _jsxs(Section, { title: "Contacto de emergencia", icon: Phone, children: [textField('Nombre completo', 'emergencyName', UserRound), selectField('Estado', 'emergencyState', MapPin, states), textField('Municipio', 'emergencyMunicipality', Map), textField('Calle', 'emergencyStreet', MapPin), textField('Colonia', 'emergencyNeighborhood', MapPin), textField('Número exterior', 'emergencyExteriorNumber', Hash), textField('Código postal', 'emergencyPostalCode', Hash), textField('Teléfono fijo', 'emergencyHomePhone', Phone, { type: 'tel' }), textField('Teléfono celular', 'emergencyMobilePhone', Smartphone, { type: 'tel' }), textField('Nombre del centro de trabajo', 'workplace', Building2, { className: 'sm:col-span-2 xl:col-span-1' })] }), _jsxs("div", { className: "flex flex-col-reverse items-start justify-between gap-3 sm:flex-row sm:items-center", children: [_jsx("p", { "aria-live": "polite", className: "text-sm text-emerald-700", children: saved && (_jsxs("span", { className: "inline-flex items-center gap-2", children: [_jsx(CheckCircle2, { size: 16 }), "Cambios guardados en esta sesi\u00F3n de demostraci\u00F3n."] })) }), _jsxs("button", { className: "inline-flex items-center gap-2 rounded-xl bg-[#003b71] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100", type: "submit", children: [_jsx(Save, { size: 16 }), "Guardar cambios"] })] })] }), _jsx("p", { className: "text-xs text-slate-400", children: "La informaci\u00F3n es ficticia y los cambios solo se conservan mientras esta demostraci\u00F3n est\u00E1 abierta." })] }));
+  }, [])
+
+  if (state.status !== 'loaded') {
+    return (
+      <div className="space-y-4">
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <Info size={17} className="mt-0.5 shrink-0" />
+          {state.status === 'loading'
+            ? 'Consultando el perfil; se muestra la información de demostración mientras carga.'
+            : `No se pudo cargar el perfil (${state.error}). Se muestra información de demostración.`}
+        </p>
+        <StudentPersonalDataDemo />
+      </div>
+    )
+  }
+
+  const profile = state.profile
+  const fullName = [
+    profile.nombre,
+    profile.apellidoPaterno,
+    profile.apellidoMaterno,
+  ].filter(Boolean).join(' ')
+
+  return (
+    <section aria-labelledby="personal-data-title" className="space-y-5">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">Cuenta del estudiante</p>
+          <h2 id="personal-data-title" className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">Datos personales</h2>
+          <p className="mt-1 text-sm text-slate-500">Información registrada en tu expediente académico.</p>
+        </div>
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+          <UserRound size={14} /> Datos de tu cuenta
+        </span>
+      </header>
+
+      <section aria-label="Perfil académico" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 p-4 sm:p-5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-[#003b71]">
+            <GraduationCap size={21} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate font-semibold text-slate-900">{fullName}</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Número de control: {profile.numeroControl}</p>
+          </div>
+        </div>
+        <dl className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+          <ProfileField label="Carrera" value={profile.nombreCarrera} />
+          <ProfileField label="Clave de carrera" value={profile.siglasCarrera} />
+          <ProfileField label="Semestre actual" value={profile.semestreActual} />
+          <ProfileField label="Correo institucional" value={profile.correoInstitucional} />
+          <ProfileField label="Promedio general" value={profile.promedioGeneral} />
+          <ProfileField label="Promedio del periodo anterior" value={profile.promedioPeriodoAnterior} />
+          <ProfileField label="Créditos acumulados" value={profile.creditosAcumulados} />
+          <ProfileField label="Materias reprobadas pendientes" value={profile.materiasReprobadasPendientes} />
+          <ProfileField label="Estatus académico" value={profile.estatusAcademico} />
+          <ProfileField
+            label="Curso especial"
+            value={profile.enCursoEspecial == null ? null : profile.enCursoEspecial ? 'Sí' : 'No'}
+          />
+        </dl>
+      </section>
+
+      <p className="flex items-start gap-2 text-xs text-slate-500">
+        <BookOpen size={14} className="mt-0.5 shrink-0" />
+        <span>
+          Este perfil muestra los campos disponibles en el expediente. Los datos de domicilio y contacto no están disponibles en el esquema actual.
+        </span>
+      </p>
+      <p className="flex items-center gap-2 text-xs text-slate-500">
+        <Mail size={14} /> Para actualizar datos académicos, contacta a servicios escolares.
+      </p>
+    </section>
+  )
 }

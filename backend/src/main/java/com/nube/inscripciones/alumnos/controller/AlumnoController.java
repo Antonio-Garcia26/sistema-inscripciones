@@ -1,6 +1,7 @@
 package com.nube.inscripciones.alumnos.controller;
 
 import com.nube.inscripciones.alumnos.dto.CardexItemDTO;
+import com.nube.inscripciones.alumnos.dto.CitaAlumnoDTO;
 import com.nube.inscripciones.alumnos.dto.PerfilAlumnoDTO;
 import com.nube.inscripciones.alumnos.service.AlumnoService;
 import java.security.Principal;
@@ -27,5 +28,10 @@ public class AlumnoController {
     @GetMapping("/cardex")
     public List<CardexItemDTO> obtenerCardex(Principal principal) {
         return alumnoService.obtenerCardex(principal.getName());
+    }
+
+    @GetMapping("/cita")
+    public CitaAlumnoDTO obtenerCita(Principal principal) {
+        return alumnoService.obtenerCita(principal.getName());
     }
 }

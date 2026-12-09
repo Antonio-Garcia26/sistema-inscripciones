@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CalendarDays, Clock3, MapPin, Search, Trash2 } from 'lucide-react'
 import { apiRequest } from '../../../api/client.js'
+import { getStudentDataError } from './student-data.js'
 import { wouldExceedCreditLimit } from './schedule-utils.js'
 
 const DAYS = [
@@ -11,8 +12,6 @@ const DAYS = [
   { label: 'Viernes', index: 5 },
   { label: 'Sábado', index: 6 },
 ]
-const DEMO_STUDENT_NUMBER = '21281038'
-const DEMO_CAREER = 'Ingeniería en Tecnologías de la Información y Comunicaciones'
 const FIRST_HOUR = 7
 const LAST_HOUR = 21
 const TOTAL_SLOTS = (LAST_HOUR - FIRST_HOUR) * 2
@@ -38,10 +37,12 @@ function formatTime(time) {
 }
 
 function formatDateTime(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Fecha no disponible'
   return new Intl.DateTimeFormat('es-MX', {
-    dateStyle: 'long',
+    dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(new Date(value))
+  }).format(date)
 }
 
 async function requestWithTimeout(path) {
@@ -80,7 +81,7 @@ function groupOfferings(groups) {
     offering.groups.push({
       id: group.idGrupo,
       name: group.claveGrupo,
-      teacher: group.docente,
+      hasTeacher: Boolean(group.docente),
       seats: group.cupoDisponible,
       meetings: (group.horarios ?? []).map((meeting) => ({
         day: meeting.diaSemana,
@@ -120,56 +121,38 @@ export default function StudentSchedule() {
   const [query, setQuery] = useState('')
   const [selectedGroups, setSelectedGroups] = useState([])
   const [period, setPeriod] = useState(null)
+  const [careers, setCareers] = useState([])
+  const [selectedCareerId, setSelectedCareerId] = useState('')
   const [offerings, setOfferings] = useState([])
   const [offerState, setOfferState] = useState({ status: 'loading', error: '' })
-  const [appointmentState, setAppointmentState] = useState({ status: 'loading', data: null, error: '' })
+  const [appointmentState, setAppointmentState] = useState({
+    status: 'loading',
+    appointment: null,
+    error: '',
+  })
 
   useEffect(() => {
     let isMounted = true
 
     async function loadAcademicData() {
       setOfferState({ status: 'loading', error: '' })
-      setAppointmentState({ status: 'loading', data: null, error: '' })
 
       try {
-        const activePeriod = await requestWithTimeout('/academico/periodos/activo')
+        const [activePeriod, availableCareers] = await Promise.all([
+          requestWithTimeout('/academico/periodos/activo'),
+          requestWithTimeout('/academico/carreras'),
+        ])
         if (!activePeriod?.idPeriodo) {
           throw new Error('La respuesta del periodo activo no contiene un identificador.')
         }
-        if (isMounted) setPeriod(activePeriod)
-
-        const [careersResult, appointmentResult] = await Promise.allSettled([
-          requestWithTimeout('/academico/carreras'),
-          requestWithTimeout(`/academico/citas/alumno/${encodeURIComponent(DEMO_STUDENT_NUMBER)}?idPeriodo=${activePeriod.idPeriodo}`),
-        ])
-
         if (isMounted) {
-          if (appointmentResult.status === 'fulfilled') {
-            setAppointmentState({ status: 'loaded', data: appointmentResult.value, error: '' })
-          } else {
-            setAppointmentState({
-              status: 'error',
-              data: null,
-              error: getRequestError(appointmentResult.reason),
-            })
+          setPeriod(activePeriod)
+          setCareers(availableCareers)
+          setSelectedCareerId((current) => current || String(availableCareers[0]?.idCarrera ?? ''))
+          if (availableCareers.length === 0) {
+            setOfferings([])
+            setOfferState({ status: 'loaded', error: '' })
           }
-        }
-
-        if (careersResult.status === 'rejected') {
-          throw careersResult.reason
-        }
-
-        const career = careersResult.value.find((item) => normalize(item.nombre) === normalize(DEMO_CAREER))
-        if (!career) {
-          throw new Error(`No se encontró la carrera de demostración “${DEMO_CAREER}” en el catálogo.`)
-        }
-
-        const groups = await requestWithTimeout(
-          `/academico/oferta?idPeriodo=${activePeriod.idPeriodo}&idCarrera=${career.idCarrera}`,
-        )
-        if (isMounted) {
-          setOfferings(groupOfferings(groups))
-          setOfferState({ status: 'loaded', error: '' })
         }
       } catch (error) {
         if (isMounted) {
@@ -177,18 +160,76 @@ export default function StudentSchedule() {
             status: 'error',
             error: getRequestError(error),
           })
-          setAppointmentState((current) => current.status === 'loading'
-            ? {
-                status: 'error',
-                data: null,
-                error: 'No se pudo determinar el periodo activo para consultar la cita.',
-              }
-            : current)
         }
       }
     }
 
     loadAcademicData()
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!period?.idPeriodo || !selectedCareerId) return undefined
+
+    let isMounted = true
+
+    async function loadOfferings() {
+      setOfferState({ status: 'loading', error: '' })
+      try {
+        const groups = await requestWithTimeout(
+          `/academico/oferta?idPeriodo=${period.idPeriodo}&idCarrera=${selectedCareerId}`,
+        )
+        if (isMounted) {
+          setOfferings(groupOfferings(groups))
+          setOfferState({ status: 'loaded', error: '' })
+        }
+      } catch (error) {
+        if (isMounted) {
+          setOfferState({ status: 'error', error: getRequestError(error) })
+        }
+      }
+    }
+
+    loadOfferings()
+    return () => {
+      isMounted = false
+    }
+  }, [period?.idPeriodo, selectedCareerId])
+
+  useEffect(() => {
+    let isMounted = true
+
+    requestWithTimeout('/alumnos/me/cita')
+      .then((appointment) => {
+        if (
+          !appointment
+          || typeof appointment.clavePeriodo !== 'string'
+          || !Number.isInteger(appointment.creditosMinimos)
+          || !Number.isInteger(appointment.creditosMaximos)
+          || !appointment.fechaHoraInicio
+          || !appointment.fechaHoraFin
+        ) {
+          throw new TypeError('La respuesta de la cita está incompleta.')
+        }
+        if (isMounted) {
+          setAppointmentState({ status: 'loaded', appointment, error: '' })
+        }
+      })
+      .catch((error) => {
+        if (isMounted) {
+          const status = error?.message?.match(/API request failed \((\d{3})\)/)?.[1]
+          setAppointmentState({
+            status: 'error',
+            appointment: null,
+            error: status === '404'
+              ? 'No se encontró una cita para el periodo activo.'
+              : getStudentDataError(error),
+          })
+        }
+      })
+
     return () => {
       isMounted = false
     }
@@ -201,10 +242,7 @@ export default function StudentSchedule() {
   }, [offerings, query])
 
   const selectedCredits = selectedGroups.reduce((total, group) => total + group.credits, 0)
-  const maxCredits = appointmentState.status === 'loaded'
-    && Number.isFinite(appointmentState.data?.creditosMaximos)
-    ? appointmentState.data.creditosMaximos
-    : null
+  const maxCredits = appointmentState.appointment?.creditosMaximos ?? null
   const periodName = period?.nombre || period?.clavePeriodo || 'Periodo activo'
 
   function addGroup(offering, group) {
@@ -244,59 +282,94 @@ export default function StudentSchedule() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">Datos de reinscripción</p>
-            <h2 id="appointment-title" className="mt-1 font-semibold text-slate-900">Cita del alumno de demostración</h2>
+            <h2 id="appointment-title" className="mt-1 font-semibold text-slate-900">Consulta de cita</h2>
           </div>
-          {appointmentState.status === 'loading' && <p role="status" className="text-sm text-slate-500">Consultando cita…</p>}
-          {appointmentState.status === 'loaded' && appointmentState.data && (
-            <dl className="grid gap-3 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="text-xs text-slate-500">Fecha y hora</dt>
-                <dd className="mt-1 font-semibold text-slate-800">{formatDateTime(appointmentState.data.fechaHoraInicio)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">Ventana de reinscripción</dt>
-                <dd className="mt-1 font-semibold text-slate-800">
-                  {formatDateTime(appointmentState.data.fechaHoraInicio)} – {formatDateTime(appointmentState.data.fechaHoraFin)}
-                </dd>
-              </div>
-              {Number.isFinite(appointmentState.data.creditosMinimos)
-                && Number.isFinite(appointmentState.data.creditosMaximos) && (
-                  <div>
-                    <dt className="text-xs text-slate-500">Carga autorizada</dt>
-                    <dd className="mt-1 font-semibold text-slate-800">
-                      {appointmentState.data.creditosMinimos}–{appointmentState.data.creditosMaximos} créditos
-                    </dd>
-                  </div>
-                )}
-            </dl>
-          )}
         </div>
-        {appointmentState.status === 'error' && (
-          <p role="status" className="mt-3 text-sm text-amber-800">
-            No se pudo mostrar la cita: {appointmentState.error}
-          </p>
+        {appointmentState.status === 'loading' && (
+          <p role="status" className="mt-3 text-sm text-slate-600">Consultando la cita del periodo activo…</p>
         )}
-        <p className="mt-3 text-xs text-slate-400">
-          La consulta usa el número de control de demostración {DEMO_STUDENT_NUMBER}; queda pendiente conectarla con la sesión autenticada.
-        </p>
+        {appointmentState.status === 'error' && (
+          <div role="status" className="mt-3 space-y-1 text-sm text-slate-600">
+            <p>{appointmentState.error}</p>
+            <p>El límite personalizado de créditos no se aplica hasta que se cargue la cita.</p>
+          </div>
+        )}
+        {appointmentState.status === 'loaded' && appointmentState.appointment && (
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <dt className="text-xs font-medium text-slate-500">Periodo</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-800">{appointmentState.appointment.clavePeriodo}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-500">Cita</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-800">{formatDateTime(appointmentState.appointment.fechaHoraInicio)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-500">Ventana de atención</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-800">
+                {formatDateTime(appointmentState.appointment.fechaHoraInicio)}
+                {' – '}
+                {formatDateTime(appointmentState.appointment.fechaHoraFin)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-500">Créditos autorizados</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-800">
+                {appointmentState.appointment.creditosMinimos}–{appointmentState.appointment.creditosMaximos}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-slate-500">Estatus</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-800">
+                {appointmentState.appointment.estatus}
+                {appointmentState.appointment.reprogramada ? ' · Reprogramada' : ''}
+              </dd>
+            </div>
+          </dl>
+        )}
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <section aria-labelledby="offer-title" className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 id="offer-title" className="font-semibold text-slate-900">Oferta académica</h2>
-            <label className="relative block sm:w-64">
-              <span className="sr-only">Buscar materias</span>
-              <Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-[#003b71] focus:ring-2 focus:ring-blue-100"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Buscar materia o clave"
-                type="search"
-                value={query}
-              />
-            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <label>
+                <span className="sr-only">Carrera para consultar oferta</span>
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#003b71] focus:ring-2 focus:ring-blue-100 sm:max-w-64"
+                  disabled={careers.length === 0}
+                  onChange={(event) => {
+                    setSelectedCareerId(event.target.value)
+                    setSelectedGroups([])
+                    setQuery('')
+                  }}
+                  value={selectedCareerId}
+                >
+                  {careers.length === 0 && <option value="">No hay carreras disponibles</option>}
+                  {careers.map((career) => (
+                    <option key={career.idCarrera} value={career.idCarrera}>
+                      {career.siglas} — {career.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="relative block sm:w-64">
+                <span className="sr-only">Buscar materias</span>
+                <Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-[#003b71] focus:ring-2 focus:ring-blue-100"
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar materia o clave"
+                  type="search"
+                  value={query}
+                />
+              </label>
+            </div>
           </div>
+          <p className="text-xs text-slate-500">
+            Explora la oferta por carrera. Esta consulta todavía no está personalizada con el perfil del alumno.
+          </p>
 
           {offerState.status === 'loading' && <p role="status" className="rounded-xl bg-white p-5 text-sm text-slate-500">Cargando la oferta académica…</p>}
           {offerState.status === 'error' && (
@@ -335,7 +408,11 @@ export default function StudentSchedule() {
                         <div key={group.id} className="flex flex-col justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:flex-row sm:items-center">
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-slate-800">
-                              Grupo {group.name} <span className="font-normal text-slate-500">· {group.teacher}</span>
+                              Grupo {group.name}
+                              <span className="font-normal text-slate-500">
+                                {' · '}
+                                {group.hasTeacher ? 'Docente asignado' : 'Docente por asignar'}
+                              </span>
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
                               {group.meetings.length > 0
