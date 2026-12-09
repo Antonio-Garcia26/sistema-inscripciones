@@ -346,6 +346,20 @@ public class NotificacionesService {
                 "Numero de control: " + control));
 
         var horario = db.queryForList("""
+                SELECT m.nombre AS materia, g.clave AS clave_grupo,
+                       h.dia AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio,
+                       to_char(h.hora_fin, 'HH24:MI') AS hora_fin, h.aula
+                  FROM reinscripcion.cita ci
+                  JOIN reinscripcion.seleccion s ON s.cita_id = ci.id
+                  JOIN reinscripcion.grupo g ON g.id = s.grupo_id
+                  JOIN reinscripcion.materia m ON m.id = g.materia_id
+                  JOIN reinscripcion.horario h ON h.grupo_id = g.id
+                 WHERE ci.alumno = ?
+                 ORDER BY h.dia, h.hora_inicio
+                """, control);
+
+        if (horario.isEmpty()) {
+            horario = db.queryForList("""
                 SELECT m.clave_materia, m.nombre AS materia, g.clave_grupo,
                        hg.dia_semana, bh.hora_inicio, bh.hora_fin,
                        concat_ws('-', a.edificio, a.salon) AS aula
@@ -359,6 +373,7 @@ public class NotificacionesService {
                  WHERE i.numero_control = ?
                  ORDER BY hg.dia_semana, bh.hora_inicio
                 """, control);
+        }
         if (horario.isEmpty()) {
             lineas.add("Consulta tu horario detallado en el portal academico.");
         } else {

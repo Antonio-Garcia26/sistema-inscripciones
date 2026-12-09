@@ -179,17 +179,17 @@ FROM (VALUES
     -- 10. Reinscripción Finalizada (Ya inscrito): Carga confirmada Bloque 7A
     ('22280110', 'Alejandro', 'Ruiz', 'Peñaloza', '22280110@toluca.tecnm.mx', 7, 90.10, 89.50, 220, 0, FALSE, 'IIND'),
 
-    -- Población adicional para nutrir reportes por carrera y turnos
-    ('22280111', 'Mariana', 'Vázquez', 'Silva', '22280111@toluca.tecnm.mx', 7, 89.40, 88.00, 185, 0, FALSE, 'ISIC'),
+    -- Población de alumnos cubriendo todos los semestres (1° al 9°) y carreras
+    ('22280111', 'Mariana', 'Vázquez', 'Silva', '22280111@toluca.tecnm.mx', 1, 91.20, 90.00, 26, 0, FALSE, 'ISIC'),
+    ('22280113', 'Daniela', 'Flores', 'Reyes', '22280113@toluca.tecnm.mx', 2, 88.50, 87.00, 54, 0, FALSE, 'IIND'),
+    ('22280114', 'Héctor', 'Guadarrama', 'León', '22280114@toluca.tecnm.mx', 3, 86.30, 85.00, 80, 0, FALSE, 'IMEC'),
+    ('22280115', 'Fabiola', 'Castillo', 'Nieto', '22280115@toluca.tecnm.mx', 4, 85.80, 84.50, 108, 0, FALSE, 'IQUE'),
+    ('22280116', 'Jorge', 'Soto', 'Mejía', '22280116@toluca.tecnm.mx', 5, 87.10, 86.00, 136, 0, FALSE, 'IGEM'),
+    ('22280117', 'Paola', 'Albarrán', 'Cruz', '22280117@toluca.tecnm.mx', 6, 89.20, 88.50, 164, 0, FALSE, 'ISIC'),
     ('22280112', 'Esteban', 'Pérez', 'García', '22280112@toluca.tecnm.mx', 7, 87.60, 86.50, 180, 0, FALSE, 'ITIC'),
-    ('22280113', 'Daniela', 'Flores', 'Reyes', '22280113@toluca.tecnm.mx', 7, 86.90, 85.00, 178, 0, FALSE, 'IIND'),
-    ('22280114', 'Héctor', 'Guadarrama', 'León', '22280114@toluca.tecnm.mx', 7, 85.10, 84.50, 175, 0, FALSE, 'IMEC'),
-    ('22280115', 'Fabiola', 'Castillo', 'Nieto', '22280115@toluca.tecnm.mx', 7, 84.70, 83.00, 172, 0, FALSE, 'IQUE'),
-    ('22280116', 'Jorge', 'Soto', 'Mejía', '22280116@toluca.tecnm.mx', 7, 83.80, 82.00, 170, 0, FALSE, 'IGEM'),
-    ('22280117', 'Paola', 'Albarrán', 'Cruz', '22280117@toluca.tecnm.mx', 7, 82.50, 81.50, 168, 0, FALSE, 'ISIC'),
-    ('22280118', 'Ricardo', 'Lara', 'Benítez', '22280118@toluca.tecnm.mx', 7, 81.90, 80.00, 166, 0, FALSE, 'ITIC'),
-    ('22280119', 'Carmen', 'Pineda', 'Sánchez', '22280119@toluca.tecnm.mx', 7, 80.30, 79.50, 164, 0, FALSE, 'IIND'),
-    ('22280120', 'Adrián', 'Gil', 'Estrada', '22280120@toluca.tecnm.mx', 7, 79.10, 78.00, 160, 1, FALSE, 'IMEC')
+    ('22280118', 'Ricardo', 'Lara', 'Benítez', '22280118@toluca.tecnm.mx', 8, 86.90, 85.00, 215, 0, FALSE, 'ITIC'),
+    ('22280120', 'Adrián', 'Gil', 'Estrada', '22280120@toluca.tecnm.mx', 8, 79.10, 78.00, 210, 1, FALSE, 'IMEC'),
+    ('22280119', 'Carmen', 'Pineda', 'Sánchez', '22280119@toluca.tecnm.mx', 9, 93.40, 92.50, 240, 0, FALSE, 'IIND')
 ) AS v(nc, nom, ap, am, correo, sem, prom_g, prom_ant, cred, reprob, especial, sigla_carr)
 JOIN carreras c ON c.siglas = v.sigla_carr
 ON CONFLICT (numero_control) DO UPDATE SET

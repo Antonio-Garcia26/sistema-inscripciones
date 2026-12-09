@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CalendarDays, Clock3, MapPin, Search, Trash2 } from 'lucide-react'
-import { apiRequest } from '../../../api/client.js'
+import { useNavigate } from 'react-router-dom'
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, Download, FileText, MapPin, Printer, Search, Trash2 } from 'lucide-react'
+import { apiRequest, downloadPdf } from '../../../api/client.js'
 import { getStudentDataError } from './student-data.js'
 import { wouldExceedCreditLimit } from './schedule-utils.js'
 
@@ -118,6 +119,7 @@ function ErrorMessage({ children }) {
 }
 
 export default function StudentSchedule() {
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [selectedGroups, setSelectedGroups] = useState([])
   const [period, setPeriod] = useState(null)
@@ -130,7 +132,36 @@ export default function StudentSchedule() {
     appointment: null,
     error: '',
   })
+  const [studentProfile, setStudentProfile] = useState(null)
+  const [horarioOficial, setHorarioOficial] = useState(null)
+  const [loadingHorario, setLoadingHorario] = useState(true)
+  const [descargando, setDescargando] = useState(false)
 
+  // 1. Cargar perfil del alumno y horario oficial asignado
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadStudentData() {
+      try {
+        const [perfil, horario] = await Promise.all([
+          requestWithTimeout('/alumnos/me').catch(() => null),
+          requestWithTimeout('/alumnos/me/horario').catch(() => null),
+        ])
+        if (isMounted) {
+          if (perfil) setStudentProfile(perfil)
+          if (horario) setHorarioOficial(horario)
+          setLoadingHorario(false)
+        }
+      } catch {
+        if (isMounted) setLoadingHorario(false)
+      }
+    }
+
+    loadStudentData()
+    return () => { isMounted = false }
+  }, [])
+
+  // 2. Cargar periodos y carreras, preseleccionando la carrera del alumno
   useEffect(() => {
     let isMounted = true
 
@@ -148,7 +179,18 @@ export default function StudentSchedule() {
         if (isMounted) {
           setPeriod(activePeriod)
           setCareers(availableCareers)
-          setSelectedCareerId((current) => current || String(availableCareers[0]?.idCarrera ?? ''))
+
+          // Preseleccionar automáticamente la carrera a la que pertenece el alumno
+          let careerIdToSelect = ''
+          if (studentProfile?.siglasCarrera) {
+            const found = availableCareers.find(c => c.siglas === studentProfile.siglasCarrera)
+            if (found) careerIdToSelect = String(found.idCarrera)
+          }
+          if (!careerIdToSelect && availableCareers.length > 0) {
+            careerIdToSelect = String(availableCareers[0].idCarrera)
+          }
+
+          setSelectedCareerId(careerIdToSelect)
           if (availableCareers.length === 0) {
             setOfferings([])
             setOfferState({ status: 'loaded', error: '' })
@@ -165,11 +207,10 @@ export default function StudentSchedule() {
     }
 
     loadAcademicData()
-    return () => {
-      isMounted = false
-    }
-  }, [])
+    return () => { isMounted = false }
+  }, [studentProfile?.siglasCarrera])
 
+  // 3. Cargar oferta cuando cambia carrera
   useEffect(() => {
     if (!period?.idPeriodo || !selectedCareerId) return undefined
 
@@ -193,11 +234,10 @@ export default function StudentSchedule() {
     }
 
     loadOfferings()
-    return () => {
-      isMounted = false
-    }
+    return () => { isMounted = false }
   }, [period?.idPeriodo, selectedCareerId])
 
+  // 4. Cargar cita de reinscripción
   useEffect(() => {
     let isMounted = true
 
@@ -230,9 +270,7 @@ export default function StudentSchedule() {
         }
       })
 
-    return () => {
-      isMounted = false
-    }
+    return () => { isMounted = false }
   }, [])
 
   const filteredOfferings = useMemo(() => {
@@ -243,7 +281,7 @@ export default function StudentSchedule() {
 
   const selectedCredits = selectedGroups.reduce((total, group) => total + group.credits, 0)
   const maxCredits = appointmentState.appointment?.creditosMaximos ?? null
-  const periodName = period?.nombre || period?.clavePeriodo || 'Periodo activo'
+  const periodName = period?.nombre || period?.clavePeriodo || 'Periodo Escolar 2026-2'
 
   function addGroup(offering, group) {
     const nextGroup = { ...group, subject: offering.subject, code: offering.code, credits: offering.credits }
@@ -257,15 +295,202 @@ export default function StudentSchedule() {
     setSelectedGroups((current) => current.filter((group) => group.id !== groupId))
   }
 
+  async function handleDescargarPdf() {
+    setDescargando(true)
+    try {
+      const nc = studentProfile?.numeroControl || 'alumno'
+      await downloadPdf('/notificaciones/estudiante/horario.pdf', `horario-${nc}.pdf`)
+    } catch {
+      window.print()
+    } finally {
+      setDescargando(false)
+    }
+  }
+
+  // Si el alumno ya concluyó su reinscripción y tiene materias confirmadas en su bloque:
+  if (!loadingHorario && horarioOficial?.reinscrito && horarioOficial?.sesiones?.length > 0) {
+    return (
+      <section aria-labelledby="schedule-official-title" className="space-y-6">
+        <header className="flex flex-col justify-between gap-4 rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 p-6 shadow-sm sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
+                <CheckCircle2 size={13} /> Reinscripción Oficial Completa
+              </span>
+              <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-bold text-blue-800">
+                {periodName}
+              </span>
+            </div>
+            <h1 id="schedule-official-title" className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Mi Horario de Clases
+            </h1>
+            <p className="mt-1 text-sm font-medium text-slate-700">
+              {studentProfile?.carrera || 'Ingeniería'} · Semestre {studentProfile?.semestreActual || 7} · {horarioOficial.bloqueNombre || horarioOficial.bloqueClave}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Carga oficial confirmada: <strong>{horarioOficial.totalCreditos} créditos</strong> distribuidos en {horarioOficial.materias?.length || 0} materias.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleDescargarPdf}
+              disabled={descargando}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#003b71] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-500 disabled:opacity-50"
+            >
+              <Download size={15} /> {descargando ? 'Generando PDF…' : 'Descargar Horario (PDF)'}
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <Printer size={15} /> Imprimir
+            </button>
+          </div>
+        </header>
+
+        {/* Cuadrícula Semanal del Horario Oficial */}
+        <section aria-labelledby="weekly-calendar-title" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 id="weekly-calendar-title" className="text-base font-bold text-slate-900">
+              Calendario Semanal de Clases
+            </h2>
+            <span className="text-xs text-slate-500">Edificio y aula asignados por materia</span>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div
+              className="grid min-w-[790px] gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200"
+              style={{
+                gridTemplateColumns: `70px repeat(5, minmax(130px, 1fr))`,
+                gridTemplateRows: `44px repeat(14, minmax(40px, auto))`,
+              }}
+            >
+              {/* Header Days */}
+              <div className="sticky left-0 z-20 bg-slate-100 font-bold text-[11px] text-slate-500 flex items-center justify-center">
+                Hora
+              </div>
+              {DAYS.slice(0, 5).map((day) => (
+                <div key={day.label} className="flex items-center justify-center bg-slate-100 px-2 text-xs font-bold text-slate-700">
+                  {day.label}
+                </div>
+              ))}
+
+              {/* Hour Labels */}
+              {Array.from({ length: 14 }, (_, i) => {
+                const hour = FIRST_HOUR + i
+                const label = `${String(hour).padStart(2, '0')}:00`
+                return (
+                  <div
+                    key={`hour-row-${hour}`}
+                    className="sticky left-0 z-10 flex items-start justify-center bg-slate-50 pt-2 text-[11px] font-semibold text-slate-500"
+                    style={{ gridColumn: 1, gridRow: i + 2 }}
+                  >
+                    {label}
+                  </div>
+                )
+              })}
+
+              {/* Blank Grid Cells */}
+              {Array.from({ length: 14 }, (_, rowIndex) =>
+                DAYS.slice(0, 5).map((day, colIndex) => (
+                  <div
+                    key={`cell-${colIndex}-${rowIndex}`}
+                    className="bg-white"
+                    style={{ gridColumn: colIndex + 2, gridRow: rowIndex + 2 }}
+                  />
+                ))
+              )}
+
+              {/* Enrolled Sessions */}
+              {horarioOficial.sesiones.map((sesion, idx) => {
+                const startM = toMinutes(sesion.inicio)
+                const endM = toMinutes(sesion.fin)
+                const rowStart = Math.floor((startM - FIRST_HOUR * 60) / 60) + 2
+                const rowSpan = Math.max(1, Math.round((endM - startM) / 60))
+
+                return (
+                  <article
+                    key={`sesion-${idx}-${sesion.materia}`}
+                    className="z-10 m-1 flex min-h-0 flex-col justify-between overflow-hidden rounded-lg border-l-4 border-[#003b71] bg-blue-50 p-2 text-[#003b71] shadow-xs"
+                    style={{
+                      gridColumn: sesion.dia + 1,
+                      gridRow: `${rowStart} / span ${rowSpan}`,
+                    }}
+                    title={`${sesion.materia} · ${sesion.inicio} - ${sesion.fin} en Aula ${sesion.aula}`}
+                  >
+                    <div>
+                      <p className="text-[11px] font-bold leading-snug line-clamp-2">{sesion.materia}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-500">{sesion.inicio} – {sesion.fin}</p>
+                    </div>
+                    <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-orange-700">
+                      <MapPin size={11} className="shrink-0" /> Aula {sesion.aula}
+                    </p>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Tabla detallada de materias inscritas */}
+        <section aria-labelledby="enrolled-subjects-title" className="space-y-3">
+          <h2 id="enrolled-subjects-title" className="text-base font-bold text-slate-900">
+            Materias Inscritas del Semestre ({horarioOficial.materias?.length || 0})
+          </h2>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <table className="w-full text-left text-xs text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Materia</th>
+                  <th className="px-4 py-3">Grupo</th>
+                  <th className="px-4 py-3 text-center">Créditos</th>
+                  <th className="px-4 py-3">Sesiones Semanales</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {horarioOficial.materias.map((mat, i) => {
+                  const sesionesMat = horarioOficial.sesiones.filter(s => s.materia === mat.materia)
+                  return (
+                    <tr key={`mat-${i}`} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-3 font-bold text-slate-900">{mat.materia}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-700">{mat.grupo}</td>
+                      <td className="px-4 py-3 text-center font-bold text-orange-600">{mat.creditos}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {sesionesMat.map((s, si) => (
+                            <span key={`ses-${si}`} className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                              {s.diaNombre} {s.inicio}-{s.fin} ({s.aula})
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    )
+  }
+
+  // Si aún no está reinscrito: mostrar estado oficial de reinscripción por bloques y llamada a la acción
   return (
     <section aria-labelledby="schedule-title" className="space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-orange-600">Mi espacio académico</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-orange-600">
+            {studentProfile?.carrera || 'Mi espacio académico'} · Semestre {studentProfile?.semestreActual || 1}
+          </p>
           <h1 id="schedule-title" className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Oferta y armado de horario
+            Horario y Oferta Académica
           </h1>
-          <p className="mt-2 text-sm text-slate-500">Consulta los grupos del periodo y prueba combinaciones para tu semana.</p>
+          <p className="mt-2 text-sm text-slate-500">
+            Consulta los bloques ofertados para tu carrera y verifica la cita oficial de tu semestre.
+          </p>
         </div>
         <div className="flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
           <CalendarDays size={15} className="text-[#003b71]" />
@@ -273,16 +498,31 @@ export default function StudentSchedule() {
         </div>
       </header>
 
-      <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-        <p>La selección del horario es provisional; no aparta cupos ni registra materias.</p>
+      {/* Banner de aviso: La reinscripción oficial se realiza por bloques */}
+      <div role="status" className="flex flex-col justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:flex-row sm:items-center">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-bold text-[#003b71]">
+            <AlertTriangle size={18} className="text-orange-500" />
+            Reinscripción Institucional por Bloques
+          </div>
+          <p className="mt-1 text-xs text-slate-600">
+            En el Instituto Tecnológico de Toluca la selección de horario se realiza por <strong>bloques completos de semestre</strong> (Matutino, Mixto o Vespertino) durante tu ventana de 20 minutos.
+          </p>
+        </div>
+        <button
+          onClick={() => navigate('/reinscripcion')}
+          className="shrink-0 rounded-xl bg-[#003b71] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-500"
+        >
+          Ir a Reinscripción para Elegir mi Bloque
+        </button>
       </div>
 
+      {/* Cita del Alumno */}
       <section aria-labelledby="appointment-title" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">Datos de reinscripción</p>
-            <h2 id="appointment-title" className="mt-1 font-semibold text-slate-900">Consulta de cita</h2>
+            <h2 id="appointment-title" className="mt-1 font-semibold text-slate-900">Tu Cita Oficial Asignada</h2>
           </div>
         </div>
         {appointmentState.status === 'loading' && (
@@ -291,7 +531,6 @@ export default function StudentSchedule() {
         {appointmentState.status === 'error' && (
           <div role="status" className="mt-3 space-y-1 text-sm text-slate-600">
             <p>{appointmentState.error}</p>
-            <p>El límite personalizado de créditos no se aplica hasta que se cargue la cita.</p>
           </div>
         )}
         {appointmentState.status === 'loaded' && appointmentState.appointment && (
@@ -301,11 +540,11 @@ export default function StudentSchedule() {
               <dd className="mt-1 text-sm font-semibold text-slate-800">{appointmentState.appointment.clavePeriodo}</dd>
             </div>
             <div>
-              <dt className="text-xs font-medium text-slate-500">Cita</dt>
+              <dt className="text-xs font-medium text-slate-500">Cita Programada</dt>
               <dd className="mt-1 text-sm font-semibold text-slate-800">{formatDateTime(appointmentState.appointment.fechaHoraInicio)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-medium text-slate-500">Ventana de atención</dt>
+              <dt className="text-xs font-medium text-slate-500">Ventana Oficial</dt>
               <dd className="mt-1 text-sm font-semibold text-slate-800">
                 {formatDateTime(appointmentState.appointment.fechaHoraInicio)}
                 {' – '}
@@ -315,11 +554,11 @@ export default function StudentSchedule() {
             <div>
               <dt className="text-xs font-medium text-slate-500">Créditos autorizados</dt>
               <dd className="mt-1 text-sm font-semibold text-slate-800">
-                {appointmentState.appointment.creditosMinimos}–{appointmentState.appointment.creditosMaximos}
+                {appointmentState.appointment.creditosMinimos}–{appointmentState.appointment.creditosMaximos} créditos
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium text-slate-500">Estatus</dt>
+              <dt className="text-xs font-medium text-slate-500">Estatus del Turno</dt>
               <dd className="mt-1 text-sm font-semibold text-slate-800">
                 {appointmentState.appointment.estatus}
                 {appointmentState.appointment.reprogramada ? ' · Reprogramada' : ''}
@@ -329,13 +568,16 @@ export default function StudentSchedule() {
         )}
       </section>
 
+      {/* Consulta de Oferta filtrada por Carrera */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <section aria-labelledby="offer-title" className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 id="offer-title" className="font-semibold text-slate-900">Oferta académica</h2>
+            <h2 id="offer-title" className="font-semibold text-slate-900">
+              Oferta Académica de tu Carrera
+            </h2>
             <div className="flex flex-col gap-2 sm:flex-row">
               <label>
-                <span className="sr-only">Carrera para consultar oferta</span>
+                <span className="sr-only">Carrera</span>
                 <select
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#003b71] focus:ring-2 focus:ring-blue-100 sm:max-w-64"
                   disabled={careers.length === 0}
@@ -346,7 +588,7 @@ export default function StudentSchedule() {
                   }}
                   value={selectedCareerId}
                 >
-                  {careers.length === 0 && <option value="">No hay carreras disponibles</option>}
+                  {careers.length === 0 && <option value="">Cargando carreras…</option>}
                   {careers.map((career) => (
                     <option key={career.idCarrera} value={career.idCarrera}>
                       {career.siglas} — {career.nombre}
@@ -367,11 +609,12 @@ export default function StudentSchedule() {
               </label>
             </div>
           </div>
+
           <p className="text-xs text-slate-500">
-            Explora la oferta por carrera. Esta consulta todavía no está personalizada con el perfil del alumno.
+            Mostrando las asignaturas de <strong>{careers.find(c => String(c.idCarrera) === selectedCareerId)?.nombre || 'tu carrera'}</strong>.
           </p>
 
-          {offerState.status === 'loading' && <p role="status" className="rounded-xl bg-white p-5 text-sm text-slate-500">Cargando la oferta académica…</p>}
+          {offerState.status === 'loading' && <p role="status" className="rounded-xl bg-white p-5 text-sm text-slate-500">Cargando oferta académica…</p>}
           {offerState.status === 'error' && (
             <ErrorMessage>
               No se pudo cargar la oferta académica: {offerState.error}
@@ -448,10 +691,11 @@ export default function StudentSchedule() {
           )}
         </section>
 
+        {/* Previsualizador provisional */}
         <section aria-labelledby="weekly-schedule-title" className="min-w-0 space-y-4">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
-              <h2 id="weekly-schedule-title" className="font-semibold text-slate-900">Mi horario provisional</h2>
+              <h2 id="weekly-schedule-title" className="font-semibold text-slate-900">Previsualizador Provisional</h2>
               <p className="mt-1 text-xs text-slate-500">
                 {selectedGroups.length} {selectedGroups.length === 1 ? 'grupo' : 'grupos'} · {selectedCredits} créditos
                 {maxCredits !== null && ` / ${maxCredits} máximos`}
@@ -463,20 +707,14 @@ export default function StudentSchedule() {
                 onClick={() => setSelectedGroups([])}
                 type="button"
               >
-                <Trash2 size={14} /> Limpiar horario
+                <Trash2 size={14} /> Limpiar
               </button>
             )}
           </div>
 
-          {maxCredits !== null && selectedCredits > maxCredits && (
-            <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              Tu selección actual supera el máximo de {maxCredits} créditos. Quita grupos para ajustarla.
-            </p>
-          )}
-
           {selectedGroups.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-              Elige un grupo para comenzar a armar tu horario.
+              Selecciona un grupo para previsualizarlo o acude a <strong>Reinscripción</strong> para seleccionar tu bloque oficial completo.
             </p>
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
@@ -546,31 +784,8 @@ export default function StudentSchedule() {
               </div>
             </div>
           )}
-
-          {selectedGroups.length > 0 && (
-            <ul aria-label="Grupos seleccionados" className="space-y-2">
-              {selectedGroups.map((group) => (
-                <li key={group.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm">
-                  <span className="min-w-0 truncate text-slate-700">
-                    <strong>{group.code} · {group.name}</strong> — {group.subject} ({group.credits} créditos)
-                  </span>
-                  <button
-                    aria-label={`Quitar ${group.subject}, grupo ${group.name}`}
-                    className="shrink-0 rounded-lg p-2 text-red-700 hover:bg-red-50"
-                    onClick={() => removeGroup(group.id)}
-                    type="button"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       </div>
-      <p className="flex items-center gap-2 text-xs text-slate-400">
-        <Clock3 size={14} /> El horario provisional no se guarda ni aparta lugares.
-      </p>
     </section>
   )
 }

@@ -88,12 +88,21 @@ public class ReinscripcionService {
     public Carga inscribirBloque(String alumno, String periodo, long bloqueId) {
         Cita cita = cita(alumno, periodo);
         exigirAbierta(cita, ahora());
+        String carrera = db.sql("""
+            SELECT c.siglas FROM alumnos a
+            JOIN carreras c ON c.id_carrera = a.id_carrera
+            WHERE a.numero_control = :alumno
+            """).param("alumno", cita.alumno()).query(String.class).optional().orElse(null);
+
         String clave = db.sql("""
             SELECT clave FROM reinscripcion.bloque
-            WHERE id = :bloque AND periodo = :periodo AND (:semestre = 0 OR semestre IS NULL OR semestre = :semestre)
-            """).param("bloque", bloqueId).param("periodo", periodo).param("semestre", cita.semestre())
+            WHERE id = :bloque AND periodo = :periodo
+              AND (:semestre = 0 OR semestre IS NULL OR semestre = :semestre)
+              AND (:carrera IS NULL OR carrera IS NULL OR carrera = :carrera)
+            """).param("bloque", bloqueId).param("periodo", periodo)
+                .param("semestre", cita.semestre()).param("carrera", carrera)
             .query(String.class).optional()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloque inexistente para tu semestre"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloque inexistente para tu semestre o carrera"));
         // Orden fijo por id para que dos inscripciones simultáneas bloqueen los grupos en el mismo orden.
         List<Long> grupos = db.sql("SELECT grupo_id FROM reinscripcion.bloque_grupo WHERE bloque_id = :bloque ORDER BY grupo_id")
             .param("bloque", bloqueId).query(Long.class).list();
@@ -242,6 +251,12 @@ public class ReinscripcionService {
     private Carga carga(Cita cita) {
         Instant ahora = ahora();
         String estado = cita.estado(ahora);
+        String carrera = db.sql("""
+            SELECT c.siglas FROM alumnos a
+            JOIN carreras c ON c.id_carrera = a.id_carrera
+            WHERE a.numero_control = :alumno
+            """).param("alumno", cita.alumno()).query(String.class).optional().orElse(null);
+
         var filas = db.sql("""
             SELECT g.id, g.clave, m.nombre AS materia, m.creditos, s.cita_id IS NOT NULL AS seleccionado,
             """ + DISPONIBLES + """
@@ -251,9 +266,12 @@ public class ReinscripcionService {
              WHERE g.periodo = :periodo AND (s.cita_id IS NOT NULL OR (:abierta AND (:semestre = 0
                 OR NOT EXISTS (SELECT 1 FROM reinscripcion.bloque_grupo bg WHERE bg.grupo_id = g.id)
                 OR EXISTS (SELECT 1 FROM reinscripcion.bloque_grupo bg JOIN reinscripcion.bloque b ON b.id = bg.bloque_id
-                           WHERE bg.grupo_id = g.id AND (b.semestre IS NULL OR b.semestre = :semestre)))))
+                           WHERE bg.grupo_id = g.id
+                             AND (b.semestre IS NULL OR b.semestre = :semestre)
+                             AND (:carrera IS NULL OR b.carrera IS NULL OR b.carrera = :carrera)))))
              ORDER BY m.nombre, g.clave
             """).param("ahora", java.sql.Timestamp.from(ahora)).param("cita", cita.id()).param("semestre", cita.semestre())
+            .param("carrera", carrera)
             .param("periodo", cita.periodo()).param("abierta", estado.equals("ABIERTA")).query(Fila.class).list();
         Map<Long, List<Sesion>> horarios = new HashMap<>();
         db.sql("""
@@ -272,9 +290,14 @@ public class ReinscripcionService {
         db.sql("""
             SELECT b.id, b.clave, b.nombre, bg.grupo_id FROM reinscripcion.bloque b
             LEFT JOIN reinscripcion.bloque_grupo bg ON bg.bloque_id = b.id
-            WHERE b.periodo = :periodo AND (:semestre = 0 OR b.semestre IS NULL OR b.semestre = :semestre)
+            WHERE b.periodo = :periodo
+              AND (:semestre = 0 OR b.semestre IS NULL OR b.semestre = :semestre)
+              AND (:carrera IS NULL OR b.carrera IS NULL OR b.carrera = :carrera)
             ORDER BY b.clave, bg.grupo_id
-            """).param("periodo", cita.periodo()).param("semestre", cita.semestre()).query((rs, row) -> {
+            """).param("periodo", cita.periodo())
+                .param("semestre", cita.semestre())
+                .param("carrera", carrera)
+                .query((rs, row) -> {
                 String clave = rs.getString("clave");
                 String nombre = rs.getString("nombre");
                 var bloque = bloques.computeIfAbsent(rs.getLong("id"),
@@ -320,7 +343,116 @@ public class ReinscripcionService {
     public record Opcion(long id, String clave, String materia, int creditos, boolean seleccionado, long disponibles,
                          List<Sesion> horario) {}
 
-    /** Bloque: paquete de grupos con horario ya armado. grupos son los id de Opcion. */
+    private record CitaInfo(long id, String periodo, boolean finalizada, int semestre) {}
+    private record MateriaInfo(long grupoId, String clave, String materia, int creditos) {}
+    private record BloqueInfo(String clave, String nombre) {}
+
+    @Transactional(readOnly = true)
+    public HorarioInscritoDTO obtenerHorarioInscrito(String alumno) {
+        var citaOpt = db.sql("""
+            SELECT c.id, c.periodo, c.finalizada_en, c.semestre
+            FROM reinscripcion.cita c
+            WHERE c.alumno = :alumno
+            ORDER BY c.inicio DESC
+            LIMIT 1
+            """).param("alumno", alumno).query((rs, row) -> new CitaInfo(
+                rs.getLong("id"),
+                rs.getString("periodo"),
+                rs.getTimestamp("finalizada_en") != null,
+                rs.getInt("semestre")
+            )).optional();
+
+        if (citaOpt.isEmpty()) {
+            return new HorarioInscritoDTO(false, "", "", "", 0, List.of(), List.of());
+        }
+
+        CitaInfo cInfo = citaOpt.get();
+        long citaId = cInfo.id();
+        boolean finalizada = cInfo.finalizada();
+        String periodo = cInfo.periodo();
+
+        var seleccionados = db.sql("""
+            SELECT g.id, g.clave, m.nombre AS materia, m.creditos
+            FROM reinscripcion.seleccion s
+            JOIN reinscripcion.grupo g ON g.id = s.grupo_id
+            JOIN reinscripcion.materia m ON m.id = g.materia_id
+            WHERE s.cita_id = :cita
+            ORDER BY m.nombre
+            """).param("cita", citaId).query((rs, row) -> new MateriaInfo(
+                rs.getLong("id"),
+                rs.getString("clave"),
+                rs.getString("materia"),
+                rs.getInt("creditos")
+            )).list();
+
+        if (seleccionados.isEmpty()) {
+            return new HorarioInscritoDTO(false, periodo, "", "", 0, List.of(), List.of());
+        }
+
+        var bloqueInfo = db.sql("""
+            SELECT b.clave, b.nombre FROM reinscripcion.bloque_grupo bg
+            JOIN reinscripcion.bloque b ON b.id = bg.bloque_id
+            WHERE bg.grupo_id = :grupo LIMIT 1
+            """).param("grupo", seleccionados.getFirst().grupoId()).query((rs, row) -> new BloqueInfo(
+                rs.getString("clave"),
+                rs.getString("nombre")
+            )).optional().orElse(new BloqueInfo("", ""));
+
+        var sesiones = db.sql("""
+            SELECT h.grupo_id, m.nombre AS materia, g.clave AS clave_grupo,
+                   h.dia, to_char(h.hora_inicio, 'HH24:MI') AS inicio,
+                   to_char(h.hora_fin, 'HH24:MI') AS fin, h.aula
+            FROM reinscripcion.seleccion s
+            JOIN reinscripcion.grupo g ON g.id = s.grupo_id
+            JOIN reinscripcion.materia m ON m.id = g.materia_id
+            JOIN reinscripcion.horario h ON h.grupo_id = g.id
+            WHERE s.cita_id = :cita
+            ORDER BY h.dia, h.hora_inicio
+            """).param("cita", citaId).query((rs, row) -> new HorarioItemDTO(
+                rs.getLong("grupo_id"),
+                rs.getString("materia"),
+                rs.getString("clave_grupo"),
+                rs.getInt("dia"),
+                nombreDia(rs.getInt("dia")),
+                rs.getString("inicio"),
+                rs.getString("fin"),
+                rs.getString("aula")
+            )).list();
+
+        int totalCreditos = seleccionados.stream().mapToInt(MateriaInfo::creditos).sum();
+        List<MateriaInscritaDTO> materias = seleccionados.stream().map(m -> new MateriaInscritaDTO(
+            m.materia(),
+            m.clave(),
+            m.creditos()
+        )).toList();
+
+        return new HorarioInscritoDTO(
+            finalizada,
+            periodo,
+            bloqueInfo.clave(),
+            bloqueInfo.nombre(),
+            totalCreditos,
+            materias,
+            sesiones
+        );
+    }
+
+    private static String nombreDia(int dia) {
+        return switch (dia) {
+            case 1 -> "Lunes";
+            case 2 -> "Martes";
+            case 3 -> "Miércoles";
+            case 4 -> "Jueves";
+            case 5 -> "Viernes";
+            case 6 -> "Sábado";
+            default -> "Día " + dia;
+        };
+    }
+
+    public record HorarioItemDTO(long grupoId, String materia, String claveGrupo, int dia, String diaNombre, String inicio, String fin, String aula) {}
+    public record MateriaInscritaDTO(String materia, String grupo, int creditos) {}
+    public record HorarioInscritoDTO(boolean reinscrito, String periodo, String bloqueClave, String bloqueNombre, int totalCreditos, List<MateriaInscritaDTO> materias, List<HorarioItemDTO> sesiones) {}
+
     public record BloqueOpcion(long id, String clave, String nombre, List<Long> grupos) {}
 
     public record Carga(Instant inicio, Instant fin, Instant finalizadaEn, Instant horaServidor,

@@ -46,8 +46,18 @@ Todas las cuentas usan la misma contraseña: **`Demo1234!`**
 | **`22280106`** | Valeria Morales Sánchez | Mecatrónica | 81.40 | **Turno mañana (09:00 h)** | Cita programada para el segundo día del calendario escolar general. |
 | **`22280104`** | Carlos Mendoza Rivas | Sistemas | 76.20 | **Turno vencido (hace 20 min)** | Su slot de 20 minutos concluyó; muestra mensaje de vencimiento y enlace a registrar Caso Crítico. |
 | **`22280107`** | Javier Ortiz Delgado | Química | 72.80 | **Turno vencido (turno matutino)** | Turno matutino anterior no atendido; caso de rezago para seguimiento de coordinación. |
-| **`22280108`** | Montserrat Domínguez Cruz | Sistemas | 91.40 | **Reinscripción completa** | Proceso completado exitosamente; muestra su carga de 28 créditos confirmada en Bloque 7B (Mixto). |
-| **`22280110`** | Alejandro Ruiz Peñaloza | Industrial | 90.10 | **Reinscripción completa** | Proceso completado exitosamente en Bloque 7A (Matutino). |
+| **`22280108`** | Montserrat Domínguez Cruz | Sistemas (7° sem) | 91.40 | **Reinscripción completa** | Proceso completado exitosamente; muestra su carga de 28 créditos confirmada en Bloque 7B (Mixto). |
+| **`22280110`** | Alejandro Ruiz Peñaloza | Industrial (7° sem) | 90.10 | **Reinscripción completa** | Proceso completado exitosamente en Bloque 7A (Matutino). |
+| **`22280111`** | Mariana Vázquez Silva | Sistemas (1° sem) | 91.20 | **1° Semestre Activo** | Bloques de primer semestre de Sistemas (Cálculo Diferencial, Fundamentos de Prog, etc.). |
+| **`22280113`** | Daniela Flores Reyes | Industrial (2° sem) | 88.50 | **2° Semestre Activo** | Bloques de segundo semestre de Industrial (Cálculo Integral, Álgebra Lineal, etc.). |
+| **`22280114`** | Héctor Guadarrama León | Mecatrónica (3° sem) | 86.30 | **3° Semestre Activo** | Bloques de tercer semestre de Mecatrónica (Dinámica, Mecánica de Materiales, etc.). |
+| **`22280115`** | Fabiola Castillo Nieto | Química (4° sem) | 85.80 | **4° Semestre Activo** | Bloques de cuarto semestre de Química (Fisicoquímica II, Mecánica de Fluidos, etc.). |
+| **`22280116`** | Jorge Soto Mejía | Gestión Emp. (5° sem) | 87.10 | **5° Semestre Activo** | Bloques de quinto semestre de Gestión (Finanzas, Mercadotecnia Estratégica, etc.). |
+| **`22280117`** | Paola Albarrán Cruz | Sistemas (6° sem) | 89.20 | **6° Semestre Activo** | Bloques de sexto semestre de Sistemas (Inteligencia Artificial, Lenguajes y Autómatas, etc.). |
+| **`22280112`** | Esteban Pérez García | TICs (7° sem) | 87.60 | **7° Semestre Activo** | Bloques de séptimo semestre de TICs (Redes Inalámbricas, Desarrollo Web Integral, etc.). |
+| **`22280118`** | Ricardo Lara Benítez | TICs (8° sem) | 86.90 | **8° Semestre Activo** | Bloques de octavo semestre de TICs (Cloud Computing, Internet de las Cosas IoT, etc.). |
+| **`22280119`** | Carmen Pineda Sánchez | Industrial (9° sem) | 93.40 | **9° Semestre Activo** | Bloque terminal de noveno semestre (Residencia Profesional y Especialidad en Manufactura). |
+| **`22280120`** | Adrián Gil Estrada | Mecatrónica (8° sem) | 79.10 | **8° Sem Vencido** | Turno de octavo semestre vencido para seguimiento y reprogramación. |
 
 ### Personal Institucional y Administrativo
 

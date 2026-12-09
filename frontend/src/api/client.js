@@ -39,3 +39,22 @@ export async function apiFetch(endpoint, options = {}) {
 
 // Alias de compatibilidad para los módulos que usan la API original del portal.
 export const apiRequest = apiFetch;
+
+export async function downloadPdf(endpoint, defaultFilename = "documento.pdf") {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error(`Error al descargar PDF (${response.status})`);
+  }
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = defaultFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}

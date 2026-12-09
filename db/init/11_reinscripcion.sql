@@ -46,6 +46,8 @@ CREATE TABLE reinscripcion.bloque (
     nombre text NOT NULL DEFAULT '',
     -- Semestre al que pertenece el bloque según la retícula. NULL = cualquier semestre.
     semestre smallint CHECK (semestre BETWEEN 1 AND 12),
+    -- Siglas de la carrera (ej. ISIC, IIND, IMEC, ITIC, IQUE, IGEM). NULL = general.
+    carrera text,
     UNIQUE (periodo, clave)
 );
 
