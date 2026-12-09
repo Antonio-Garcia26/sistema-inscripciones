@@ -312,7 +312,7 @@ function ElegirBloque({ carga, recibida, pendiente, demo, onSalir, onInscribir }
       <main className="ri-shell">
         <Titulo migas={["Inicio", "Reinscripción", "Selección de bloque"]}
           lead="Todos los bloques incluyen las mismas materias de tu semestre; solo cambia el horario. Selecciona el que mejor se ajuste a tus actividades."
-          extra={<button type="button" className="ri-btn ri-btn-sec" onClick={onSalir}>Volver al portal</button>}>
+          extra={<button type="button" className="ri-btn ri-btn-sec" onClick={onSalir}>Volver a reinscripción</button>}>
           Selección de bloque
           {carga.semestre && <span className="ri-tag ri-tag-titulo">{carga.semestre}° semestre</span>}
           {demo && <span className="ri-tag ri-tag-titulo">Demostración</span>}
