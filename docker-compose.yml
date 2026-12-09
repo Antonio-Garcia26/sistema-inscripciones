@@ -12,6 +12,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/seed/01_seed_datos.sql:/docker-entrypoint-initdb.d/90_seed_datos.sql:ro
+      - ./db/seed/02_usuarios_demo.sql:/docker-entrypoint-initdb.d/91_usuarios_demo.sql:ro
+      - ./db/seed/03_reinscripcion_demo.sql:/docker-entrypoint-initdb.d/92_reinscripcion_demo.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -23,13 +26,23 @@ services:
     container_name: inscripciones_backend
     restart: unless-stopped
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "${BACKEND_BIND_ADDRESS:-0.0.0.0}:${BACKEND_PORT:-8080}:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      AUTH_CAPTCHA_ENABLED: ${AUTH_CAPTCHA_ENABLED:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      REINSCRIPCION_DEMO: ${REINSCRIPCION_DEMO:-true}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_AUTH: ${SPRING_MAIL_AUTH:-true}
+      SPRING_MAIL_STARTTLS: ${SPRING_MAIL_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@toluca.tecnm.mx}
     depends_on:
       db:
         condition: service_healthy
@@ -42,7 +55,7 @@ services:
     container_name: inscripciones_frontend
     restart: unless-stopped
     ports:
-      - "5173:80"
+      - "${FRONTEND_BIND_ADDRESS:-0.0.0.0}:5173:80"
     depends_on:
       - backend
 
