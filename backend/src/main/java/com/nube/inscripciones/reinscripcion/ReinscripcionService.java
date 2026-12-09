@@ -224,10 +224,18 @@ public class ReinscripcionService {
 
     private void exigirAbierta(Cita cita, Instant ahora) {
         switch (cita.estado(ahora)) {
-            case "PENDIENTE" -> throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La cita aún no empieza");
-            case "VENCIDA" -> throw new ResponseStatusException(HttpStatus.GONE, "La cita ya venció");
+            case "PENDIENTE" -> throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu turno de reinscripción aún no empieza");
+            case "VENCIDA" -> throw new ResponseStatusException(HttpStatus.GONE, "Tu turno de reinscripción ha finalizado. Acude a Servicios Escolares");
             case "FINALIZADA" -> throw conflicto("La carga ya fue finalizada");
             default -> { }
+        }
+        boolean tieneAdeudo = db.sql("""
+            SELECT EXISTS (
+                SELECT 1 FROM adeudos WHERE numero_control = :alumno AND NOT pagado
+            )
+            """).param("alumno", cita.alumno()).query(Boolean.class).single();
+        if (tieneAdeudo) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu reinscripción está bloqueada por adeudos pendientes en Recursos Financieros");
         }
     }
 
@@ -275,9 +283,14 @@ public class ReinscripcionService {
                 if (!rs.wasNull()) bloque.grupos().add(grupo);
                 return null;
             }).list();
+        boolean tieneAdeudo = db.sql("""
+            SELECT EXISTS (
+                SELECT 1 FROM adeudos WHERE numero_control = :alumno AND NOT pagado
+            )
+            """).param("alumno", cita.alumno()).query(Boolean.class).single();
         return new Carga(cita.inicio(), cita.fin(), cita.finalizadaEn(), ahora, estado,
             creditos(cita.id()), cita.creditosMin(), cita.creditosMax(), cita.semestre() == 0 ? null : cita.semestre(),
-            grupos, List.copyOf(bloques.values()));
+            grupos, List.copyOf(bloques.values()), tieneAdeudo);
     }
 
     private static ResponseStatusException conflicto(String mensaje) {
@@ -312,5 +325,5 @@ public class ReinscripcionService {
 
     public record Carga(Instant inicio, Instant fin, Instant finalizadaEn, Instant horaServidor,
                         String estado, int creditos, int creditosMin, int creditosMax, Integer semestre, List<Opcion> grupos,
-                        List<BloqueOpcion> bloques) {}
+                        List<BloqueOpcion> bloques, boolean tieneAdeudo) {}
 }

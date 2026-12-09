@@ -14,13 +14,17 @@ docker compose up --build -d
 # Health:    http://localhost:5173/actuator/health
 ```
 
-| Rol | Usuario de Prueba | Contraseña | Destino Inicial |
+| Rol / Situación | Matrícula o Correo | Contraseña | Comportamiento en Reinscripción |
 | :--- | :--- | :--- | :--- |
-| **Alumno (Regular)** | `22280101` | `Demo1234!` | Portal Alumno (`/alumno`), Reinscripción (`/reinscripcion`) |
-| **Alumno (Con Adeudo)** | `22280102` | `Demo1234!` | Mis Pagos (`/pagos`), Solicitudes (`/solicitudes`) |
+| **Alumno (Turno Activo)** | `22280101` | `Demo1234!` | Slot activo (20 min); selección de bloques y confirmación. |
+| **Alumno (Concurrente)** | `22280105` | `Demo1234!` | Mismo slot de Ana Sofía; competencia de cupos en vivo. |
+| **Alumno (Con Adeudo)** | `22280102` | `Demo1234!` | Bloqueado por adeudo de $2,850.00 en Recursos Financieros. |
+| **Alumno (Turno Próximo)** | `22280103` | `Demo1234!` | Cita en 20 minutos; pantalla de espera oficial. |
+| **Alumno (Turno Vencido)** | `22280104` | `Demo1234!` | Cita expirada hace 20 min; enlace a Caso Crítico. |
+| **Alumno (Ya Reinscrito)** | `22280108` | `Demo1234!` | Proceso finalizado; carga y horario asignados (Bloque 7B). |
 | **Coordinación** | `coordinacion@toluca.tecnm.mx` | `Demo1234!` | Bandeja de Casos (`/coordinacion`), Reportes (`/reportes`) |
 | **Finanzas** | `finanzas@toluca.tecnm.mx` | `Demo1234!` | Control Financiero (`/pagos/finanzas`), Reportes (`/reportes`) |
-| **Administrador** | `admin@toluca.tecnm.mx` | `Demo1234!` | Acceso Global (Coordinación, Pagos, Reportes, Notificaciones) |
+| **Administrador** | `admin@toluca.tecnm.mx` | `Demo1234!` | Acceso Global a todos los módulos |
 
 ---
 

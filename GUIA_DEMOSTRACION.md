@@ -28,20 +28,36 @@ Una vez que los tres contenedores estén en ejecución (`inscripciones_db`, `ins
 
 ---
 
-## 2. Cuentas de Demostración Disponibles
+## 2. Calendario de Reinscripciones y Directorio de Cuentas
+
+El calendario oficial de reinscripciones comprende **Hoy y Mañana de 07:00 a 15:00 h**, organizado en **slots estrictos de 20 minutos** asignados de acuerdo al promedio general del estudiante.
 
 Todas las cuentas usan la misma contraseña: **`Demo1234!`**
 
-| Rol | Usuario / Correo | Nombre | Propósito en la Demostración |
-| :--- | :--- | :--- | :--- |
-| **ALUMNO (Regular)** | `22280101` | Ana Sofía Martínez López | Alumna regular de Sistemas, promedio 95.07, **sin adeudos**, turno activo de reinscripción para elegir bloques y registrar casos críticos. |
-| **ALUMNO (Con Adeudo)** | `22280102` | Luis Fernando Hernández Gómez | Alumno con **adeudo pendiente de $2,850.00** (Cuota de Reinscripción). Ideal para demostrar la emisión de orden de pago con línea de captura bancaria de 26 dígitos. |
-| **ALUMNO (Regular)** | `22280103` | Diego Torres Vega | Alumno regular para pruebas adicionales de consulta académica y estado de cuenta. |
-| **COORDINADOR** | `coordinacion@toluca.tecnm.mx` | Coordinación Académica | Gestión y atención de casos críticos de alumnos, visualización de tablero de reportes y consola de notificaciones. |
-| **FINANZAS** | `finanzas@toluca.tecnm.mx` | Recursos Financieros | Resumen financiero institucional, conciliación bancaria, adeudos por liquidar y tablero de reportes. |
-| **ADMIN** | `admin@toluca.tecnm.mx` | Administrador del Sistema | Acceso total a todos los módulos: coordinación, finanzas, reportes y consola de notificaciones institucionales. |
+### Directorio de Estudiantes para Evaluación (Disponibles en el selector de Login)
 
-> **Nota:** La pantalla de inicio de sesión (`/login`) cuenta con **botones de acceso rápido** en la parte inferior para iniciar sesión con cualquiera de estas cuentas con un solo clic.
+| Matrícula | Nombre del Estudiante | Carrera | Promedio | Situación del Turno (Slot de 20 min) | Propósito en la Evaluación |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **`22280101`** | Ana Sofía Martínez López | Sistemas | 95.07 | **Turno en curso (Activa)** | Alumna regular sin adeudos; lista para seleccionar bloques, revisar horarios y confirmar carga. |
+| **`22280105`** | Brenda Romero Castro | Sistemas | 94.80 | **Turno en curso (Activa)** | Mismo slot de Ana Sofía; permite probar concurrencia de alumnos y reducción de cupos en tiempo real. |
+| **`22280102`** | Luis Fernando Hernández Gómez | Industrial | 88.00 | **Turno en curso (Con Adeudo)** | Su turno está abierto pero el sistema le **bloquea la reinscripción** por adeudo de $2,850.00 MXN. |
+| **`22280103`** | Diego Torres Vega | Sistemas | 85.50 | **Turno próximo (en 20 min)** | Cita programada para el siguiente slot de hoy; muestra pantalla oficial de espera con hora de inicio. |
+| **`22280109`** | Rodrigo Nava Salgado | Gestión Emp. | 83.20 | **Turno próximo (en 40 min)** | Cita programada para hoy en el segundo slot posterior. |
+| **`22280106`** | Valeria Morales Sánchez | Mecatrónica | 81.40 | **Turno mañana (09:00 h)** | Cita programada para el segundo día del calendario escolar general. |
+| **`22280104`** | Carlos Mendoza Rivas | Sistemas | 76.20 | **Turno vencido (hace 20 min)** | Su slot de 20 minutos concluyó; muestra mensaje de vencimiento y enlace a registrar Caso Crítico. |
+| **`22280107`** | Javier Ortiz Delgado | Química | 72.80 | **Turno vencido (turno matutino)** | Turno matutino anterior no atendido; caso de rezago para seguimiento de coordinación. |
+| **`22280108`** | Montserrat Domínguez Cruz | Sistemas | 91.40 | **Reinscripción completa** | Proceso completado exitosamente; muestra su carga de 28 créditos confirmada en Bloque 7B (Mixto). |
+| **`22280110`** | Alejandro Ruiz Peñaloza | Industrial | 90.10 | **Reinscripción completa** | Proceso completado exitosamente en Bloque 7A (Matutino). |
+
+### Personal Institucional y Administrativo
+
+| Correo Oficial | Nombre | Rol | Propósito en la Evaluación |
+| :--- | :--- | :--- | :--- |
+| `coordinacion@toluca.tecnm.mx` | Coordinación Académica | `COORDINADOR` | Atención y resolución de casos críticos de alumnos, tablero de reportes y notificaciones. |
+| `finanzas@toluca.tecnm.mx` | Recursos Financieros | `FINANZAS` | Conciliación bancaria, adeudos pendientes institucionales y resumen financiero. |
+| `admin@toluca.tecnm.mx` | Administrador del Sistema | `ADMIN` | Acceso global a todos los módulos: coordinación, finanzas, reportes y consola de notificaciones. |
+
+> **Nota:** La pantalla de inicio de sesión (`/login`) cuenta con un **Directorio Oficial Interactivo** donde puedes consultar la lista completa de alumnos con su horario, promedio y situación, y seleccionarlos con un solo clic para ingresar de inmediato.
 
 ---
 

@@ -2,12 +2,128 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { homeForRole, useAuth } from "../../auth/AuthContext";
 
-const DEMO = [
-  { label: "Alumno regular", usuario: "22280101", detalle: "Sin adeudos" },
-  { label: "Alumno con adeudo", usuario: "22280102", detalle: "Adeudo pendiente" },
-  { label: "Coordinación", usuario: "coordinacion@toluca.tecnm.mx", detalle: "Casos y reportes" },
-  { label: "Finanzas", usuario: "finanzas@toluca.tecnm.mx", detalle: "Pagos y conciliación" },
-  { label: "Administración", usuario: "admin@toluca.tecnm.mx", detalle: "Acceso total" },
+const DIRECTORIO_ALUMNOS = [
+  {
+    nc: "22280101",
+    nombre: "Ana Sofía Martínez López",
+    carrera: "Ing. en Sistemas Computacionales",
+    promedio: "95.07",
+    situacion: "EN_CURSO",
+    badge: "Turno en curso",
+    badgeClass: "badge-active",
+    descripcion: "Turno oficial de 20 min en curso. Alumna regular sin adeudos; lista para elegir bloques y confirmar.",
+  },
+  {
+    nc: "22280105",
+    nombre: "Brenda Romero Castro",
+    carrera: "Ing. en Sistemas Computacionales",
+    promedio: "94.80",
+    situacion: "EN_CURSO",
+    badge: "Turno en curso",
+    badgeClass: "badge-active",
+    descripcion: "Mismo slot que Ana Sofía. Permite probar concurrencia de alumnos y reducción de cupos en tiempo real.",
+  },
+  {
+    nc: "22280102",
+    nombre: "Luis Fernando Hernández Gómez",
+    carrera: "Ingeniería Industrial",
+    promedio: "88.00",
+    situacion: "ADEUDO",
+    badge: "Con adeudo ($2,850)",
+    badgeClass: "badge-warning",
+    descripcion: "Turno en curso pero bloqueado por adeudo financiero. Genera orden de pago en Solicitudes.",
+  },
+  {
+    nc: "22280103",
+    nombre: "Diego Torres Vega",
+    carrera: "Ing. en Sistemas Computacionales",
+    promedio: "85.50",
+    situacion: "PROGRAMADA",
+    badge: "Turno en 20 min",
+    badgeClass: "badge-info",
+    descripcion: "Cita programada para el siguiente slot de hoy. Muestra pantalla de espera con hora de inicio.",
+  },
+  {
+    nc: "22280109",
+    nombre: "Rodrigo Nava Salgado",
+    carrera: "Ing. en Gestión Empresarial",
+    promedio: "83.20",
+    situacion: "PROGRAMADA",
+    badge: "Turno en 40 min",
+    badgeClass: "badge-info",
+    descripcion: "Cita programada para hoy en el segundo turno posterior.",
+  },
+  {
+    nc: "22280106",
+    nombre: "Valeria Morales Sánchez",
+    carrera: "Ingeniería Mecatrónica",
+    promedio: "81.40",
+    situacion: "PROGRAMADA",
+    badge: "Cita mañana 09:00 h",
+    badgeClass: "badge-info",
+    descripcion: "Cita asignada para el segundo día del calendario general de reinscripciones.",
+  },
+  {
+    nc: "22280104",
+    nombre: "Carlos Mendoza Rivas",
+    carrera: "Ing. en Sistemas Computacionales",
+    promedio: "76.20",
+    situacion: "EXPIRADA",
+    badge: "Turno vencido",
+    badgeClass: "badge-danger",
+    descripcion: "Su ventana de 20 minutos ya concluyó. Ideal para registrar un Caso Crítico ante Coordinación.",
+  },
+  {
+    nc: "22280107",
+    nombre: "Javier Ortiz Delgado",
+    carrera: "Ingeniería Química",
+    promedio: "72.80",
+    situacion: "EXPIRADA",
+    badge: "Turno vencido",
+    badgeClass: "badge-danger",
+    descripcion: "Turno de las 07:00 h expirado. Demuestra el tratamiento de casos de rezago.",
+  },
+  {
+    nc: "22280108",
+    nombre: "Montserrat Domínguez Cruz",
+    carrera: "Ing. en Sistemas Computacionales",
+    promedio: "91.40",
+    situacion: "CONCLUIDA",
+    badge: "Reinscrita (Bloque 7B)",
+    badgeClass: "badge-success",
+    descripcion: "Reinscripción completa con 28 créditos confirmados. Muestra horario cargado y póliza.",
+  },
+  {
+    nc: "22280110",
+    nombre: "Alejandro Ruiz Peñaloza",
+    carrera: "Ingeniería Industrial",
+    promedio: "90.10",
+    situacion: "CONCLUIDA",
+    badge: "Reinscrito (Bloque 7A)",
+    badgeClass: "badge-success",
+    descripcion: "Reinscripción completa en turno matutino.",
+  },
+];
+
+const DIRECTORIO_PERSONAL = [
+  {
+    correo: "coordinacion@toluca.tecnm.mx",
+    nombre: "Coordinación Académica",
+    rol: "COORDINADOR",
+    descripcion: "Atención y resolución de casos críticos de alumnos, tablero de reportes y notificaciones.",
+  },
+  {
+    correo: "finanzas@toluca.tecnm.mx",
+    nombre: "Recursos Financieros",
+    rol: "FINANZAS",
+    descripcion: "Conciliación bancaria, adeudos pendientes institucionales y resumen financiero.",
+  },
+  {
+    correo: "admin@toluca.tecnm.mx",
+    nombre: "Administrador del Sistema",
+    rol: "ADMIN",
+    descripcion: "Acceso total: coordinación, pagos, tablero de reportes y consola de notificaciones.",
+  },
 ];
 
 export default function LoginPage() {
@@ -19,6 +135,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [tab, setTab] = useState("alumnos");
+  const [seleccionado, setSeleccionado] = useState(null);
 
   if (!loading && user) {
     return <Navigate to={homeForRole(user.rol)} replace />;
@@ -39,9 +157,11 @@ export default function LoginPage() {
     }
   }
 
-  function usarDemo(cuenta) {
-    setUsuario(cuenta.usuario);
+  function seleccionarCuenta(item, esPersonal = false) {
+    const cred = esPersonal ? item.correo : item.nc;
+    setUsuario(cred);
     setPassword("Demo1234!");
+    setSeleccionado(cred);
     setError("");
   }
 
@@ -61,32 +181,32 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <p className="mb-5 text-xs font-bold uppercase tracking-[0.24em] text-orange-300">
-            Sistema integral
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-orange-300">
+            Periodo Escolar 2026-2
           </p>
-          <h1>Inscripciones, reinscripciones y servicios escolares.</h1>
-          <p className="mt-6">
-            Portal único para alumnos, coordinación, finanzas y administración. Consulta
-            información académica, pagos, solicitudes, notificaciones y reportes en un solo lugar.
+          <h1>Sistema Integral de Inscripciones y Reinscripciones</h1>
+          <p className="mt-4 text-sm leading-relaxed text-blue-100/90">
+            El calendario general de reinscripciones se encuentra abierto hoy y mañana de <strong>07:00 a 15:00 h</strong> con
+            citas escalonadas de <strong>20 minutos</strong> asignadas de acuerdo al promedio académico institucional.
           </p>
         </div>
 
-        <div className="grid gap-2 text-xs text-blue-100/80">
-          <span>• Autenticación con roles y JWT</span>
-          <span>• Módulos integrados de los ocho equipos</span>
-          <span>• Datos de demostración listos para probar</span>
+        <div className="grid gap-2 text-xs text-blue-100/80 border-t border-white/15 pt-5">
+          <span>• Autenticación oficial basada en roles y tokens JWT</span>
+          <span>• Integración completa de los 8 módulos institucionales</span>
+          <span>• Calendario con slots de 20 min y validación en tiempo real</span>
         </div>
       </section>
 
       <section className="login-form-wrap">
         <div className="login-card">
-          <div className="mb-5 flex items-center gap-3">
+          <div className="mb-4 flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#003b71] text-xs font-black text-white">
               ITT
             </span>
             <div>
-              <h2>Iniciar sesión</h2>
-              <p className="muted">Usa tu matrícula o correo institucional.</p>
+              <h2 className="text-xl font-bold text-slate-900">Iniciar sesión</h2>
+              <p className="text-xs text-slate-500">Ingresa con tu matrícula o correo institucional</p>
             </div>
           </div>
 
@@ -99,7 +219,10 @@ export default function LoginPage() {
                 id="login-usuario"
                 autoComplete="username"
                 value={usuario}
-                onChange={(e) => setUsuario(e.target.value)}
+                onChange={(e) => {
+                  setUsuario(e.target.value);
+                  setSeleccionado(e.target.value);
+                }}
                 placeholder="22280101 o correo@toluca.tecnm.mx"
                 required
               />
@@ -113,30 +236,82 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Demo1234!"
+                placeholder="••••••••"
                 required
               />
             </div>
 
             <button className="login-submit" type="submit" disabled={enviando || !usuario || !password}>
-              {enviando ? "Validando…" : "Entrar al sistema"}
+              {enviando ? "Verificando acceso…" : "Entrar al sistema"}
             </button>
           </form>
 
-          <p className="login-demo-title">Cuentas de demostración · contraseña Demo1234!</p>
-          <div className="login-demo-grid">
-            {DEMO.map((cuenta) => (
-              <button key={cuenta.usuario} type="button" onClick={() => usarDemo(cuenta)}>
-                {cuenta.label}
-                <span className="block text-[10px] font-normal text-slate-500">{cuenta.detalle}</span>
-              </button>
-            ))}
-          </div>
+          <div className="login-directory-wrap">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Directorio oficial de cuentas · Contraseña: <code>Demo1234!</code>
+            </p>
 
-          <p className="mt-5 text-[11px] leading-5 text-slate-400">
-            Al continuar aceptas el uso de este entorno de demostración. Los datos mostrados
-            provienen de la base de datos local del proyecto.
-          </p>
+            <div className="login-dir-tabs">
+              <button
+                type="button"
+                className={`login-dir-tab ${tab === "alumnos" ? "active" : ""}`}
+                onClick={() => setTab("alumnos")}
+              >
+                Alumnos por Cita ({DIRECTORIO_ALUMNOS.length})
+              </button>
+              <button
+                type="button"
+                className={`login-dir-tab ${tab === "personal" ? "active" : ""}`}
+                onClick={() => setTab("personal")}
+              >
+                Personal ({DIRECTORIO_PERSONAL.length})
+              </button>
+            </div>
+
+            <div className="login-accounts-list">
+              {tab === "alumnos" &&
+                DIRECTORIO_ALUMNOS.map((item) => {
+                  const isSel = seleccionado === item.nc;
+                  return (
+                    <article
+                      key={item.nc}
+                      className={`login-account-card ${isSel ? "selected" : ""}`}
+                      onClick={() => seleccionarCuenta(item, false)}
+                    >
+                      <div className="login-acc-header">
+                        <strong className="login-acc-name">
+                          {item.nc} · {item.nombre}
+                        </strong>
+                        <span className={`login-acc-badge ${item.badgeClass}`}>{item.badge}</span>
+                      </div>
+                      <div className="login-acc-sub">
+                        {item.carrera} · Promedio: <strong>{item.promedio}</strong>
+                      </div>
+                      <p className="login-acc-desc m-0">{item.descripcion}</p>
+                    </article>
+                  );
+                })}
+
+              {tab === "personal" &&
+                DIRECTORIO_PERSONAL.map((item) => {
+                  const isSel = seleccionado === item.correo;
+                  return (
+                    <article
+                      key={item.correo}
+                      className={`login-account-card ${isSel ? "selected" : ""}`}
+                      onClick={() => seleccionarCuenta(item, true)}
+                    >
+                      <div className="login-acc-header">
+                        <strong className="login-acc-name">{item.nombre}</strong>
+                        <span className="login-acc-badge badge-staff">{item.rol}</span>
+                      </div>
+                      <div className="login-acc-sub">{item.correo}</div>
+                      <p className="login-acc-desc m-0">{item.descripcion}</p>
+                    </article>
+                  );
+                })}
+            </div>
+          </div>
         </div>
       </section>
     </div>

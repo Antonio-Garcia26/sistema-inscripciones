@@ -69,12 +69,12 @@ public class ReinscripcionController {
     }
 
     private String alumno(Principal usuario, String periodo) {
+        if (usuario != null && usuario.getName() != null && !usuario.getName().isBlank()) {
+            return usuario.getName();
+        }
         if (esDemo(periodo)) {
             return ALUMNO_DEMO;
         }
-        if (usuario == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para consultar tu reinscripción");
-        }
-        return usuario.getName();
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para consultar tu reinscripción");
     }
 }

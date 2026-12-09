@@ -455,30 +455,59 @@ function Accion({ icono, titulo, texto, tono = "normal", disabled, onClick }) {
   );
 }
 
-function PanelReinscripcion({ carga, demo, pendiente, onEntrar, onPractica, onActualizar }) {
+function PanelReinscripcion({ carga, pendiente, onEntrar, onActualizar }) {
   const fin = hora.format(new Date(carga.fin));
-  const principal = {
-    PENDIENTE: { icono: "reloj", tono: "espera", titulo: "Tu turno aún no empieza",
-      texto: `Podrás elegir tu bloque a partir del ${fecha.format(new Date(carga.inicio))}.`, disabled: true },
-    ABIERTA: { icono: "bloque", tono: "destacado", titulo: "¡Es tu turno! Elegir mi bloque",
-      texto: `Tienes hasta las ${fin} para elegir tu bloque.`, onClick: onEntrar },
-    VENCIDA: { icono: "reloj", tono: "alerta", titulo: "Tu turno terminó",
-      texto: "No elegiste un bloque a tiempo. Acude a Servicios Escolares.", disabled: true },
-    FINALIZADA: { icono: "listo", tono: "listo", titulo: "Reinscripción completa",
-      texto: "Ya tienes tu carga de materias del semestre.", disabled: true },
-  }[carga.estado];
+  let principal;
+
+  if (carga.tieneAdeudo && carga.estado === "ABIERTA") {
+    principal = {
+      icono: "alerta",
+      tono: "alerta",
+      titulo: "Reinscripción bloqueada por adeudo",
+      texto: "Tienes adeudos pendientes en Recursos Financieros. Genera tu orden de pago en Solicitudes.",
+      disabled: true,
+    };
+  } else {
+    principal = {
+      PENDIENTE: {
+        icono: "reloj",
+        tono: "espera",
+        titulo: "Tu turno aún no empieza",
+        texto: `Tu cita está programada a partir de las ${hora.format(new Date(carga.inicio))} del ${fecha.format(new Date(carga.inicio))}.`,
+        disabled: true,
+      },
+      ABIERTA: {
+        icono: "bloque",
+        tono: "destacado",
+        titulo: "¡Es tu turno! Elegir mi bloque",
+        texto: `Tienes hasta las ${fin} para seleccionar y confirmar tu bloque de materias.`,
+        onClick: onEntrar,
+      },
+      VENCIDA: {
+        icono: "reloj",
+        tono: "alerta",
+        titulo: "Tu turno de reinscripción ha concluido",
+        texto: "Tu ventana de 20 minutos finalizó. Acude a Coordinación o registra un Caso Crítico.",
+        disabled: true,
+      },
+      FINALIZADA: {
+        icono: "listo",
+        tono: "listo",
+        titulo: "Reinscripción completa",
+        texto: "Ya tienes tu carga oficial de materias confirmada para este semestre.",
+        disabled: true,
+      },
+    }[carga.estado];
+  }
 
   return (
-    <Panel titulo="Reinscripción">
+    <Panel titulo="Reinscripción Oficial">
       <div className="ri-acciones-grid">
         <Accion {...principal} disabled={principal.disabled || pendiente} />
         <div className="ri-acciones-sec">
-          {demo && carga.estado !== "ABIERTA" &&
-            <Accion icono="practica" titulo={carga.estado === "FINALIZADA" ? "Nueva práctica" : "Iniciar práctica"}
-              texto="Abre un turno de 20 minutos para practicar." disabled={pendiente} onClick={onPractica} />}
           <Accion icono="imprimir" titulo="Imprimir carga" texto="Tu carga y horario en papel."
             disabled={carga.estado !== "FINALIZADA"} onClick={() => window.print()} />
-          <Accion icono="actualizar" titulo="Actualizar" texto="Consulta de nuevo tu estado."
+          <Accion icono="actualizar" titulo="Actualizar horario" texto="Consulta de nuevo tu estado con el servidor."
             disabled={pendiente} onClick={onActualizar} />
         </div>
       </div>
@@ -622,9 +651,8 @@ function CargaPeriodo({ periodo, precarga, id, formulario }) {
             especialidad: "TECNOLOGÍAS EMERGENTES",
             correo: user.email || `${user.numeroControl || user.username || "22280101"}@toluca.tecnm.mx`,
           } : ALUMNO_DEMO} />
-          <PanelReinscripcion carga={carga} demo={demo} pendiente={pendiente} onActualizar={actualizar}
-            onEntrar={() => setEligiendo(true)}
-            onPractica={() => modificar("/reiniciar-demo", "POST", () => setEligiendo(true))} />
+          <PanelReinscripcion carga={carga} pendiente={pendiente} onActualizar={actualizar}
+            onEntrar={() => setEligiendo(true)} />
           <CargaMaterias carga={carga} />
         </>}
       </div>

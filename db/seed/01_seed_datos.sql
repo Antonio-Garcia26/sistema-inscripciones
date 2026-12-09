@@ -17,7 +17,11 @@ ON CONFLICT (clave_periodo) DO NOTHING;
 INSERT INTO carreras (clave_oficial, nombre, siglas, creditos_totales, activa)
 VALUES
     ('ISIC-2010-224', 'Ingeniería en Sistemas Computacionales', 'ISIC', 260, TRUE),
-    ('ITIC-2010-225', 'Ingeniería en Tecnologías de la Información y Comunicaciones', 'ITIC', 260, TRUE)
+    ('ITIC-2010-225', 'Ingeniería en Tecnologías de la Información y Comunicaciones', 'ITIC', 260, TRUE),
+    ('IIND-2010-227', 'Ingeniería Industrial', 'IIND', 260, TRUE),
+    ('IMEC-2010-229', 'Ingeniería Mecatrónica', 'IMEC', 260, TRUE),
+    ('IQUE-2010-231', 'Ingeniería Química', 'IQUE', 260, TRUE),
+    ('IGEM-2010-228', 'Ingeniería en Gestión Empresarial', 'IGEM', 260, TRUE)
 ON CONFLICT (clave_oficial) DO NOTHING;
 
 -- 3. MATERIAS
@@ -143,7 +147,7 @@ JOIN aulas a ON a.salon = v.salon_cod
 JOIN bloques_horarios b ON b.hora_inicio = v.h_ini::TIME
 ON CONFLICT (id_grupo, dia_semana, id_bloque) DO NOTHING;
 
--- 10. ALUMNOS (3 Escenarios de prueba)
+-- 10. ALUMNOS (Distribución oficial para evaluación)
 INSERT INTO alumnos (
     numero_control, id_carrera, nombre, apellido_paterno, apellido_materno,
     correo_institucional, semestre_actual, promedio_general, promedio_periodo_anterior,
@@ -154,18 +158,46 @@ SELECT
     v.correo, v.sem, v.prom_g, v.prom_ant,
     v.cred, v.reprob, v.especial, 'VIGENTE'
 FROM (VALUES
-    -- Escenario 1: Alumno regular con excelente promedio (reinscripción limpia)
-    ('22280101', 'Ana Sofía', 'Martínez', 'López', 'l22280101@toluca.tecnm.mx', 2, 94.50, 95.00, 14, 0, FALSE),
-    -- Escenario 2: Alumno regular con adeudo financiero pendiente (bloqueo por adeudo)
-    ('22280102', 'Luis Fernando', 'Hernández', 'Gómez', 'l22280102@toluca.tecnm.mx', 3, 86.20, 88.00, 29, 0, FALSE),
-    -- Escenario 3: Alumno irregular con Cálculo Diferencial reprobada (prueba seriación y créditos)
-    ('22280103', 'Diego', 'Torres', 'Vega', 'l22280103@toluca.tecnm.mx', 2, 74.00, 71.50, 9, 1, FALSE)
-) AS v(nc, nom, ap, am, correo, sem, prom_g, prom_ant, cred, reprob, especial)
-JOIN carreras c ON c.siglas = 'ISIC'
+    -- 1. Turno Activo (Ahora): Regular sin adeudo, promedio sobresaliente
+    ('22280101', 'Ana Sofía', 'Martínez', 'López', '22280101@toluca.tecnm.mx', 7, 95.07, 95.00, 192, 0, FALSE, 'ISIC'),
+    -- 2. Turno Activo (Ahora): Concurrencia de cupos
+    ('22280105', 'Brenda', 'Romero', 'Castro', '22280105@toluca.tecnm.mx', 7, 94.80, 93.50, 192, 0, FALSE, 'ISIC'),
+    -- 3. Turno Activo (Ahora): Con adeudo financiero pendiente ($2,850)
+    ('22280102', 'Luis Fernando', 'Hernández', 'Gómez', '22280102@toluca.tecnm.mx', 7, 88.00, 88.50, 186, 0, FALSE, 'IIND'),
+    -- 4. Turno Próximo (Hoy en 20 minutos): Regular en espera
+    ('22280103', 'Diego', 'Torres', 'Vega', '22280103@toluca.tecnm.mx', 7, 85.50, 84.00, 182, 0, FALSE, 'ISIC'),
+    -- 5. Turno Próximo (Hoy en 40 minutos)
+    ('22280109', 'Rodrigo', 'Nava', 'Salgado', '22280109@toluca.tecnm.mx', 7, 83.20, 82.50, 178, 0, FALSE, 'IGEM'),
+    -- 6. Turno Futuro (Mañana a las 09:00 h)
+    ('22280106', 'Valeria', 'Morales', 'Sánchez', '22280106@toluca.tecnm.mx', 7, 81.40, 80.00, 175, 0, FALSE, 'IMEC'),
+    -- 7. Turno Vencido (Expiró hace 20 minutos): Rezago para caso crítico
+    ('22280104', 'Carlos', 'Mendoza', 'Rivas', '22280104@toluca.tecnm.mx', 7, 76.20, 74.00, 168, 1, FALSE, 'ISIC'),
+    -- 8. Turno Vencido (Expiró hoy a las 07:40 h)
+    ('22280107', 'Javier', 'Ortiz', 'Delgado', '22280107@toluca.tecnm.mx', 7, 72.80, 71.00, 162, 1, FALSE, 'IQUE'),
+    -- 9. Reinscripción Finalizada (Ya inscrita): Carga confirmada Bloque 7B
+    ('22280108', 'Montserrat', 'Domínguez', 'Cruz', '22280108@toluca.tecnm.mx', 7, 91.40, 92.00, 220, 0, FALSE, 'ISIC'),
+    -- 10. Reinscripción Finalizada (Ya inscrito): Carga confirmada Bloque 7A
+    ('22280110', 'Alejandro', 'Ruiz', 'Peñaloza', '22280110@toluca.tecnm.mx', 7, 90.10, 89.50, 220, 0, FALSE, 'IIND'),
+
+    -- Población adicional para nutrir reportes por carrera y turnos
+    ('22280111', 'Mariana', 'Vázquez', 'Silva', '22280111@toluca.tecnm.mx', 7, 89.40, 88.00, 185, 0, FALSE, 'ISIC'),
+    ('22280112', 'Esteban', 'Pérez', 'García', '22280112@toluca.tecnm.mx', 7, 87.60, 86.50, 180, 0, FALSE, 'ITIC'),
+    ('22280113', 'Daniela', 'Flores', 'Reyes', '22280113@toluca.tecnm.mx', 7, 86.90, 85.00, 178, 0, FALSE, 'IIND'),
+    ('22280114', 'Héctor', 'Guadarrama', 'León', '22280114@toluca.tecnm.mx', 7, 85.10, 84.50, 175, 0, FALSE, 'IMEC'),
+    ('22280115', 'Fabiola', 'Castillo', 'Nieto', '22280115@toluca.tecnm.mx', 7, 84.70, 83.00, 172, 0, FALSE, 'IQUE'),
+    ('22280116', 'Jorge', 'Soto', 'Mejía', '22280116@toluca.tecnm.mx', 7, 83.80, 82.00, 170, 0, FALSE, 'IGEM'),
+    ('22280117', 'Paola', 'Albarrán', 'Cruz', '22280117@toluca.tecnm.mx', 7, 82.50, 81.50, 168, 0, FALSE, 'ISIC'),
+    ('22280118', 'Ricardo', 'Lara', 'Benítez', '22280118@toluca.tecnm.mx', 7, 81.90, 80.00, 166, 0, FALSE, 'ITIC'),
+    ('22280119', 'Carmen', 'Pineda', 'Sánchez', '22280119@toluca.tecnm.mx', 7, 80.30, 79.50, 164, 0, FALSE, 'IIND'),
+    ('22280120', 'Adrián', 'Gil', 'Estrada', '22280120@toluca.tecnm.mx', 7, 79.10, 78.00, 160, 1, FALSE, 'IMEC')
+) AS v(nc, nom, ap, am, correo, sem, prom_g, prom_ant, cred, reprob, especial, sigla_carr)
+JOIN carreras c ON c.siglas = v.sigla_carr
 ON CONFLICT (numero_control) DO UPDATE SET
     nombre = EXCLUDED.nombre,
     apellido_paterno = EXCLUDED.apellido_paterno,
-    apellido_materno = EXCLUDED.apellido_materno;
+    apellido_materno = EXCLUDED.apellido_materno,
+    correo_institucional = EXCLUDED.correo_institucional,
+    promedio_general = EXCLUDED.promedio_general;
 
 -- 11. KÁRDEX HISTÓRICO (Periodo cerrado 2026-1)
 INSERT INTO cardex (numero_control, id_materia, id_periodo, calificacion, oportunidad)
