@@ -1,7 +1,7 @@
-// Cuando el backend esté listo, descomenta la siguiente línea y cambia USE_MOCK a false
-// import { apiFetch } from "../../../api/client";
+import { apiFetch } from "../../../api/client";
 
-const USE_MOCK = true;
+// El tablero ya consume el endpoint real /api/reportes/tablero.
+const USE_MOCK = false;
 
 const MOCK_RESUMEN = {
   totalInscritos: 1240,
@@ -33,5 +33,5 @@ export async function obtenerDatosTablero() {
       registros: MOCK_REGISTROS,
     };
   }
-  // return await apiFetch("/reportes/tablero");
+  return await apiFetch("/reportes/tablero");
 }

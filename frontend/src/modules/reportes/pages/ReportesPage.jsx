@@ -14,17 +14,22 @@ export default function ReportesPage() {
   useEffect(() => {
     obtenerDatosTablero().then((data) => {
       setResumen(data.resumen);
-      setPorCarrera(data.porCarrera);
-      setRegistros(data.registros);
+      setPorCarrera(data.porCarrera ?? []);
+      setRegistros(
+        (data.registros ?? []).map((r) => ({
+          ...r,
+          estadoPago: r.estadoPago ?? r.estadopago ?? "Pendiente",
+        })),
+      );
     });
   }, []);
 
+  const termino = busqueda.trim().toLowerCase();
   const registrosFiltrados = registros.filter((r) => {
     const matchCarrera = filtroCarrera === "Todas" || r.carrera === filtroCarrera;
     const matchPago = filtroPago === "Todos" || r.estadoPago === filtroPago;
     const matchTexto =
-      r.alumno.toLowerCase().includes(busqueda.toLowerCase()) ||
-      r.matricula.includes(busqueda);
+      `${r.alumno ?? ""} ${r.matricula ?? ""}`.toLowerCase().includes(termino);
     return matchCarrera && matchPago && matchTexto;
   });
 

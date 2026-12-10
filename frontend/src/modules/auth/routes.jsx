@@ -1,3 +1,3 @@
-﻿export const authRoutes = [
-  { path: "/login", element: <div>Modulo Login (Equipo 1)</div> },
-];
+﻿import LoginPage from "./LoginPage";
+
+export const authRoutes = [{ path: "/login", element: <LoginPage /> }];

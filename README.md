@@ -1,4 +1,32 @@
 # Sistema de Inscripciones y Reinscripciones
+## Instituto Tecnológico de Toluca · Tecnológico Nacional de México
+
+> 🚀 **¿Vas a presentar o probar el sistema?** Consulta la **[Guía Completa de Demostración (GUIA_DEMOSTRACION.md)](./GUIA_DEMOSTRACION.md)** con el paso a paso detallado, credenciales de prueba y aportaciones de los 8 equipos.
+
+### Inicio Rápido
+
+```bash
+# Iniciar todo el entorno con datos de prueba
+docker compose up --build -d
+
+# Acceder en el navegador:
+# Frontend:  http://localhost:5173
+# Health:    http://localhost:5173/actuator/health
+```
+
+| Rol / Situación | Matrícula o Correo | Contraseña | Comportamiento en Reinscripción |
+| :--- | :--- | :--- | :--- |
+| **Alumno (Turno Activo)** | `22280101` | `Demo1234!` | Slot activo (20 min); selección de bloques y confirmación. |
+| **Alumno (Concurrente)** | `22280105` | `Demo1234!` | Mismo slot de Ana Sofía; competencia de cupos en vivo. |
+| **Alumno (Con Adeudo)** | `22280102` | `Demo1234!` | Bloqueado por adeudo de $2,850.00 en Recursos Financieros. |
+| **Alumno (Turno Próximo)** | `22280103` | `Demo1234!` | Cita en 20 minutos; pantalla de espera oficial. |
+| **Alumno (Turno Vencido)** | `22280104` | `Demo1234!` | Cita expirada hace 20 min; enlace a Caso Crítico. |
+| **Alumno (Ya Reinscrito)** | `22280108` | `Demo1234!` | Proceso finalizado; carga y horario asignados (Bloque 7B). |
+| **Coordinación** | `coordinacion@toluca.tecnm.mx` | `Demo1234!` | Bandeja de Casos (`/coordinacion`), Reportes (`/reportes`) |
+| **Finanzas** | `finanzas@toluca.tecnm.mx` | `Demo1234!` | Control Financiero (`/pagos/finanzas`), Reportes (`/reportes`) |
+| **Administrador** | `admin@toluca.tecnm.mx` | `Demo1234!` | Acceso Global a todos los módulos |
+
+---
 
 Aplicación web modular para la gestión de inscripciones, reinscripciones, solicitudes, pagos, carga académica, reportes y notificaciones, diseñada para ejecutarse de forma consistente en contenedores y desplegarse en la nube con Kubernetes en Microsoft Azure.
 
