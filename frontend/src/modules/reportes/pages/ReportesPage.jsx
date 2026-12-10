@@ -10,10 +10,12 @@ export default function ReportesPage() {
   const [filtroCarrera, setFiltroCarrera] = useState("Todas");
   const [filtroPago, setFiltroPago] = useState("Todos");
   const [busqueda, setBusqueda] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     obtenerDatosTablero().then((data) => {
-      setResumen(data.resumen);
+      setResumen(data.resumen ?? null);
+      if (!data.resumen) setError("La respuesta del servidor no contiene el resumen del tablero.");
       setPorCarrera(data.porCarrera ?? []);
       setRegistros(
         (data.registros ?? []).map((r) => ({
@@ -21,6 +23,8 @@ export default function ReportesPage() {
           estadoPago: r.estadoPago ?? r.estadopago ?? "Pendiente",
         })),
       );
+    }).catch((err) => {
+      setError(err?.message || "No se pudieron cargar los reportes.");
     });
   }, []);
 
@@ -33,10 +37,13 @@ export default function ReportesPage() {
     return matchCarrera && matchPago && matchTexto;
   });
 
+  // Encierra cada valor entre comillas y duplica las comillas internas (RFC 4180).
+  const csv = (valor) => `"${String(valor ?? "").replace(/"/g, '""')}"`;
+
   const exportarCSV = () => {
     const headers = ["Matricula,Alumno,Carrera,Tramite,Estado de Pago,Fecha"];
-    const rows = registrosFiltrados.map(
-      (r) => `${r.matricula},"${r.alumno}","${r.carrera}",${r.tramite},${r.estadoPago},${r.fecha}`
+    const rows = registrosFiltrados.map((r) =>
+      [r.matricula, r.alumno, r.carrera, r.tramite, r.estadoPago, r.fecha].map(csv).join(",")
     );
     const csvContent = "\uFEFF" + [...headers, ...rows].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -48,6 +55,7 @@ export default function ReportesPage() {
     URL.revokeObjectURL(url);
   };
 
+  if (error) return <div className="rep-container">Error al cargar reportes: {error}</div>;
   if (!resumen) return <div className="rep-container">Cargando reportes...</div>;
 
   return (
@@ -87,15 +95,18 @@ export default function ReportesPage() {
         <h2>Avance por Carrera</h2>
         <div className="rep-bars">
           {porCarrera.map((item) => {
-            const porcentaje = Math.round((item.inscritos / item.meta) * 100);
+            const meta = Number(item.meta) || 0;
+            const inscritos = Number(item.inscritos) || 0;
+            const porcentaje = meta > 0 ? Math.round((inscritos / meta) * 100) : 0;
+            const ancho = Math.min(porcentaje, 100);
             return (
               <div key={item.carrera} className="rep-bar-row">
                 <div className="rep-bar-label">
                   <span>{item.carrera}</span>
-                  <span>{item.inscritos} / {item.meta} ({porcentaje}%)</span>
+                  <span>{inscritos} / {meta} ({porcentaje}%)</span>
                 </div>
                 <div className="rep-bar-track">
-                  <div className="rep-bar-fill" style={{ width: `${porcentaje}%` }} />
+                  <div className="rep-bar-fill" style={{ width: `${ancho}%` }} />
                 </div>
               </div>
             );
